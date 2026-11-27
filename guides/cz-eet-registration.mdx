@@ -1,0 +1,166 @@
+---
+title: "EET supplier registration guide"
+sidebarTitle: "Supplier registration"
+description: Register merchants' CA EET certificates so you can record their sales in the Czech Republic.
+---
+
+import RegisterWorkflow, { czEetRegisterWorkflow } from '/snippets/workflows/cz/eet-register.mdx';
+import UnregisterWorkflow, { czEetUnregisterWorkflow } from '/snippets/workflows/cz/eet-unregister.mdx';
+import Supplier from '/snippets/parties/cz/supplier.mdx';
+import CzechRepublicResources from '/snippets/tables/czech-republic-resources.mdx';
+import FAQ from '/snippets/faqs/cz/composers/guide-eet-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+Under EET 2.0, every sale a merchant records is signed with the merchant's own certificate, issued by CA EET, the certificate authority for EET. Only the merchant can request that certificate, in the Financial Administration's online portal. Registering a supplier with the [Czech Republic app](/apps/czech-republic) gives Invopop the certificate, through a link you send the merchant, so the app can sign and record the merchant's sales.
+
+Once a supplier is registered, continue with the companion guide: [Recording sales with EET 2.0](/guides/cz-eet-sales).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Supplier** | No registration needed: the workflow steps succeed at once and nothing is uploaded | The merchant uploads its CA EET certificate through the registration link |
+| **Certificate** | A shared test certificate signs every sandbox sale | The merchant's own certificate, kept by Invopop |
+
+## Prerequisites
+
+The merchant does these steps itself in DIS+, the Financial Administration's online portal (*MOJE daně*). They are open from 1 November 2026.
+
+1. Log in to DIS+ with a citizen identity (*Identita občana*), data box credentials or access credentials from the Financial Administration.
+2. Register each premises as a recording unit (*evidenční jednotka*). DIS+ gives each unit a number, which goes on every sale recorded there.
+3. Request a cash register certificate (*pokladní certifikát*).
+4. Download the certificate as a `.p12` file, and note its password.
+
+The certificate is issued to the merchant's tax ID and is valid for 366 days. The merchant stays responsible for recording its sales and for protecting its certificate, also when Invopop keeps it.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+<Step title="Connect the Czech Republic app">
+  1. Navigate to **Configuration** → **Apps**
+  2. Find **Czech Republic** in the app discovery list
+  3. Click **Connect** to activate
+</Step>
+<Step title="Create the register supplier workflow">
+<Card iconType="duotone" title="EET register supplier workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=cz-eet-register" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={czEetRegisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <RegisterWorkflow />
+  </Tab>
+</Tabs>
+</Step>
+<Step title="Create the unregister supplier workflow">
+<Info>You can skip this step if you don't plan to unregister suppliers.</Info>
+<Card iconType="duotone" title="EET unregister supplier workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=cz-eet-unregister" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={czEetUnregisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <UnregisterWorkflow />
+  </Tab>
+</Tabs>
+</Step>
+</Steps>
+
+## Register a supplier
+
+<Steps>
+<Step title="Create the party">
+  Upload the merchant as an `org/party` entry, with the Czech tax ID its certificate is issued to:
+
+  <Supplier />
+</Step>
+<Step title="Run the register workflow">
+  Run the register supplier workflow on the party. The **Register supplier in EET** step publishes a registration link on the entry, and the **Wait for the EET certificate** step waits until a certificate valid today is kept for the party. Until then, the party stays in the `processing` state, and the step checks again every 24 hours as well as right after each upload.
+</Step>
+<Step title="Send the link to the merchant">
+  In the Console, open the party entry and find the link in the **Meta** tab, under the key `registration-link`. Through the API, [fetch the entry](/api-ref/silo/entries/fetch-an-entry) and take the `link_url` of the meta with that key.
+
+  The link works for seven days. Running the workflow again gives a new link, and the earlier ones stop working.
+</Step>
+<Step title="The merchant uploads the certificate">
+  The link opens a short form in Czech, which shows the business's name. The merchant uploads the `.p12` file and types its password.
+
+  The app keeps the certificate if it is issued to the party's tax ID, CA EET issued it for production, it is valid today, and its private key is an RSA key that belongs to it. The EET service first sees the certificate at the supplier's first live sale. If the service doesn't accept it, that sale fails with `certificate-rejected`: unregister the supplier and register it again, so the merchant uploads a valid CA EET certificate.
+</Step>
+<Step title="The supplier is registered">
+  Once the certificate is kept, the wait step finishes and the party moves to the `registered` state. Its sales can now be recorded.
+</Step>
+</Steps>
+
+If the merchant doesn't upload a certificate before the link expires, the workflow fails with `registration-link-expired`: run it again for a new link.
+
+When the form refuses an upload, it tells the merchant why, in Czech:
+
+| What the form says | What to do |
+|---|---|
+| The file isn't a PKCS#12 file of up to 64 KB with its private key | Upload the `.p12` file downloaded from DIS+ |
+| The password doesn't open the file | Type the certificate's password again |
+| The certificate is issued to another tax ID | Upload the certificate of this business, or check the party's tax ID |
+| CA EET didn't issue the certificate for this environment | Upload the production certificate requested in DIS+ |
+| The certificate isn't valid today: it has expired, or isn't valid yet | Request a new certificate in DIS+ |
+| The private key in the file isn't the certificate's RSA key | Upload the `.p12` file downloaded from DIS+, which holds both |
+
+### How Invopop keeps the certificate
+
+Invopop keeps the certificate and its private key encrypted, with a key used for that certificate alone, which a key management service protects. The `.p12` file and its password are not kept. The certificate's dates are checked again whenever it is used to sign sales.
+
+### Renewing a certificate
+
+A certificate is valid for 366 days. Before it expires, the merchant requests a new one in DIS+, and you run the register workflow again to get a new link. While the kept certificate is still valid, the workflow finishes at once and doesn't wait for the new upload: the link works for seven days, and the upload replaces the kept certificate whenever the merchant makes it. The **Register supplier in EET** step's message gives the expiry date of the certificate kept at that moment.
+
+Once the kept certificate has expired, live sales fail with `certificate-expired`, and running the register workflow waits for the new upload as in a first registration.
+
+### Sales recorded by another business
+
+When a business records sales for another under a delegation, its own certificate signs those sales. Register that business as a supplier too.
+
+## Unregister a supplier
+
+Run the unregister supplier workflow on the party. The **Unregister supplier from EET** step removes the registration link and deletes the certificate Invopop keeps for the party's tax ID, and the party moves to the `void` state. Live sales of that supplier then fail with `supplier-not-registered` until it is registered again.
+
+## Errors
+
+| Code | What happened | What to do |
+|---|---|---|
+| `tax-id-missing` | The party has no Czech tax ID | Add the tax ID the certificate is issued to |
+| `entry-missing` | The entry the workflow runs on doesn't exist | Run the workflow on an existing party entry |
+| `certificate-unreadable` | The certificate kept for the party can't be opened | Unregister the supplier and register it again |
+| `envelope-invalid` | The entry doesn't hold a party | Run the workflow on the supplier's party |
+| `registration-link-expired` | The link expired before a valid certificate was uploaded | Run the register workflow again |
+| `registration-link-missing` | The link was removed, as unregistering does | Run the register workflow again |
+
+At this point, you're ready to start recording sales for the merchant. Head over to [Recording sales with EET 2.0](/guides/cz-eet-sales) to continue.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Czech Republic FAQ](/faq/czech-republic) section
+
+---
+
+<CzechRepublicResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about recording sales in the Czech Republic →
+</Card>

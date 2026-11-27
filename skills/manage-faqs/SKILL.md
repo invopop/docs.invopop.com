@@ -72,6 +72,7 @@ The country scope only populates a task if the corresponding country-level flow 
 | Brazil | br | `nfe`, `nfse` |
 | Colombia | co | `dian` |
 | Croatia | hr | (country scope only; own eRačun regime) |
+| Czech Republic | cz | `eet` (sales recording; its `invoicing` leaf holds the recording sales questions) |
 | Denmark | dk | `nemhandel` (also uses `peppol`) |
 | Germany | de | (uses `peppol` only) |
 | Finland | fi | `finvoice` (also uses `peppol`) |
@@ -99,6 +100,7 @@ Folder slugs are lowercase; subheadings in composers use the canonical brand spe
 |---|---|
 | `arca` | ARCA |
 | `dian` | DIAN |
+| `eet` | EET 2.0 |
 | `finvoice` | Finvoice |
 | `nemhandel` | NemHandel |
 | `peppol` | Peppol |
@@ -331,6 +333,11 @@ For single-regime countries, country-level operations or tech content goes into 
 | `apps/colombia.mdx` | `co/composers/app-colombia.mdx` |
 | `guides/co-dian-invoicing.mdx` | `co/composers/guide-dian-invoicing.mdx` |
 | `guides/co-dian-registration.mdx` | `co/composers/guide-dian-supplier.mdx` |
+| `faq/czech-republic.mdx` | `cz/composers/page-faq.mdx` |
+| `compliance/czech-republic.mdx` | `cz/composers/page-compliance.mdx` |
+| `apps/czech-republic.mdx` | `cz/composers/app-eet.mdx` |
+| `guides/cz-eet-sales.mdx` | `cz/composers/guide-eet-invoicing.mdx` |
+| `guides/cz-eet-registration.mdx` | `cz/composers/guide-eet-supplier.mdx` |
 | `faq/denmark.mdx` | `dk/composers/page-faq.mdx` |
 | `compliance/denmark.mdx` | `dk/composers/page-compliance.mdx` |
 | `apps/denmark.mdx` | `dk/composers/app-nemhandel.mdx` |
