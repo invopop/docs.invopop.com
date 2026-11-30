@@ -99,6 +99,35 @@ def tables(spec):
     return "\n".join(out)
 
 
+PREFIX_PAGE = {
+    "MX-PTY": "/guides/mx-cfdi-parties",
+    "MX-INV": "/guides/mx-cfdi-invoice",
+    "MX-CRN": "/guides/mx-cfdi-credit-note",
+    "MX-PAY": "/guides/mx-cfdi-payment",
+    "MX-GLB": "/guides/mx-cfdi-global",
+}
+
+
+def row_link(row_id):
+    """A link that opens the row in the explorer of its spec page."""
+    page = PREFIX_PAGE.get(row_id[:6])
+    return "[`" + row_id + "`](" + page + "#" + row_id + ")" if page else "`" + row_id + "`"
+
+
+def scenarios(spec):
+    """The minimum document for each scenario, as Markdown for the .md export."""
+    out = []
+    if not spec.get("scenarios"):
+        return ""
+    out.append("**Minimum document for each case**\n")
+    for sc in spec["scenarios"]:
+        result = ", ".join(k + " `" + v + "`" for k, v in sc["result"])
+        out.append("*" + sc["label"] + ".* " + sc["description"] + " Result: " + result + ".\n")
+        out.append("Fields to send: " + ", ".join("`" + r + "`" for r in sc["required"]) + ".\n")
+        out.append("```json " + sc["label"] + "\n" + json.dumps(sc["payload"], ensure_ascii=False, indent=2) + "\n```\n")
+    return "\n".join(out) + "\n"
+
+
 def build_country(cc):
     src = SRC / cc
     out = OUT / cc
@@ -115,6 +144,7 @@ def build_country(cc):
             + json.dumps(spec, ensure_ascii=False, indent=2)
             + ";\n\n"
             + tables(spec)
+            + scenarios(spec)
         )
         (out / (spec["key"] + ".mdx")).write_text(body)
 
@@ -126,7 +156,7 @@ def build_country(cc):
     for key in keys:
         spec = specs[key]
         for rule in spec.get("rules", []):
-            rows = ", ".join("`" + r + "`" for r in rule["rows"])
+            rows = ", ".join(row_link(r) for r in rule["rows"])
             lines.append(
                 "| `{code}` | {msg} | {fix} | {rows} |".format(
                     code=spec["errorPrefix"] + rule["n"],
@@ -150,9 +180,9 @@ def build_country(cc):
                 first = r["cfdi"].split(", ")[0]
                 sep = "" if first.startswith("@") else "/"
                 lines.append(
-                    "| `{field}` | `{id}` | {gobl} | {send} | [{title}]({page}) |".format(
+                    "| `{field}` | {id} | {gobl} | {send} | [{title}]({page}) |".format(
                         field=node + sep + first if len(r["cfdi"].split(", ")) == 1 else node + " " + r["cfdi"],
-                        id=r["id"],
+                        id=row_link(r["id"]),
                         gobl=code(r["gobl"]),
                         send=level(r),
                         title=spec["title"],
