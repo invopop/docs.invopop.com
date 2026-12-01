@@ -19,7 +19,7 @@ A series defines how sequential codes are formatted and generated. Each series i
 - **Padding**: Number of digits in the sequence (zeros are added to the left when necessary)
 - **Start Number**: The first number in the sequence
 - **Suffix**: Text appended after the numeric part (optional)
-- **Code**: Internal identifier for the series (optional)
+- **Code**: The series code written to the document's `series` field (optional)
 
 For example, a series configured with:
 - Prefix: `ES-`
@@ -27,13 +27,13 @@ For example, a series configured with:
 - Start number: `1`
 - Code: `INV`
 
-Will generate codes like:
+Will number documents like:
 ```
-ES-00001
-ES-00002
-ES-00003
+INV-ES-00001
+INV-ES-00002
+INV-ES-00003
 ```
-The code (`INV`) is an internal identifier and does not appear in the generated sequential code.
+The two parts are stored separately. The **Add sequential code** step writes the series code (`INV`) to the document's `series` field and the generated number (`ES-00001`) to its `code` field. Invoices show the two joined with a dash, which is also what the Console preview displays.
 
 ## Creating a series
 
@@ -59,7 +59,7 @@ You can create series through the Invopop Console or via the API. The Console pr
 | **Field**                  | **Description**                                                                                                | **API Property**                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------| --------------------------------------- |
 | **Name**                   | Human-readable label identifying the series.                                                                   | `name`                                  |
-| **Code** (Optional)        | Internal or business code used to categorize series.                                                           | `code`                                  |
+| **Code** (Optional)        | Series code written to the document's `series` field. Shown before the generated number.                       | `code`                                  |
 | **Prefix** (Optional)      | Text placed before the numeric portion of the generated code.                                                  | `prefix`                                |
 | **Padding**                | Total number of digits in the numeric sequence. Zeros are added to the left when necessary.                    | `padding`                               |
 | **Start Number**           | The first number to be issued in the sequence.                                                                 | `start`                                 |
@@ -71,7 +71,7 @@ You can create series through the Invopop Console or via the API. The Console pr
 The Console displays a **live preview** of the resulting code based on your current field values. Use this to verify the format before saving.
 
 ```
-ES-00001
+INV-ES-00001
 ```
 
 ### Using the API
@@ -113,24 +113,24 @@ Response:
 
 The most common way to use series is through the **Add sequential code** step in your workflows. This step automatically generates the next number in the sequence and adds it to your document.
 
-### Dynamic vs. static series
+### Dynamic vs. existing series
 
-When configuring the **Add sequential code** step, you can choose between:
+When configuring the **Add sequential code** step, the **Sequence** field offers two options:
 
-- **Dynamic Series**: Creates a new series automatically if one doesn't exist with the specified name. This is useful when you want the workflow to handle series creation automatically.
-- **Static Series**: Uses an existing series that you've already created. Select the series from a dropdown of available series.
+- **Dynamic** (the default): the step creates a series automatically for each combination of supplier tax ID and `series` found in the document, and reuses it on later runs. This suits workflows that number documents for several suppliers or several series codes, since each combination gets its own counter.
+- **An existing series**: the step always takes numbers from the series you select, which you have created beforehand in the Console or via the API.
+
+With **Dynamic**, the document must already contain a `series` value and a supplier tax ID. Otherwise the step fails, for example with `series required when code_id not present`.
 
 ### Adding a sequential code step
 
 1. In your workflow, click **+ Add step**.
 2. Search for or select **Add sequential code**.
-3. Choose either **Dynamic** or **Static** series mode.
-4. If using **Dynamic**, enter a name for the series (e.g., "Invoice").
-5. If using **Static**, select an existing series from the dropdown.
-6. Configure additional options if needed (such as signing the document).
+3. In **Sequence**, keep **Dynamic** or select an existing series.
+4. If using **Dynamic**, enter a **Name** for the series the step creates, and optionally a prefix, suffix, padding and start number.
 
 <Note>
-The **Add sequential code** step uses the `sequence.enumerate` provider. When using dynamic series, the step will create a new series with default settings (padding: 6, start: 1) if one doesn't exist.
+The **Add sequential code** step uses the `sequence.enumerate` provider. Dynamic series are created on first use with the settings in the step; padding defaults to 6 and the start number to 1. The step is skipped if the document already has a `code` or is signed.
 </Note>
 
 ### Passing a series ID via job arguments
@@ -152,10 +152,10 @@ To use this feature, include the series UUID in the job's `args` map with the ke
 When `sequence-series-id` is provided:
 
 - The workflow must contain an **Add sequential code** step — the argument does not add the step for you, it only determines which series the existing step will use.
-- The step's own series configuration (both dynamic and static) is **ignored** in favor of the series specified by the argument.
+- The step's own series configuration (dynamic or existing) is **ignored** in favor of the series specified by the argument.
 - The value must be a valid UUID referencing an existing series created via the API or Console.
 - If the series does not exist, the task will fail with a `"sequence not found"` error — no series will be auto-created.
-- If `sequence-series-id` is not provided or is empty, the workflow step falls back to its normal behavior (dynamic or static series from the configuration).
+- If `sequence-series-id` is not provided or is empty, the workflow step falls back to its normal behavior (dynamic or existing series from the configuration).
 
 ## Using series via API
 
@@ -195,7 +195,7 @@ Response:
 }
 ```
 
-The `code` field in the response contains the generated sequential code. You can then use this code in your document's `code` field. The series object does not report its current position; to find the latest number, list the series entries, which are returned newest first.
+The `code` field in the response contains the generated number only (prefix, padded number and suffix), without the series code. Use it in your document's `code` field, and set the document's `series` field yourself if you want the series code to appear. The series object does not report its current position; to find the latest number, list the series entries, which are returned newest first.
 
 ### Fetching series information
 
@@ -251,7 +251,7 @@ Some countries require specific series formats. For example, Portugal requires s
 
 ### Code and description fields
 
-- **Code**: Use for internal categorization or business logic. This field is optional and doesn't appear in the generated sequential code.
+- **Code**: Use for the series code you want on the document, such as `INV` for invoices or `CN` for credit notes. It is optional. When set, the workflow step writes it to the document's `series` field, so it appears in front of the generated number.
 - **Description**: Use for internal documentation or notes about the series purpose. This field is optional and doesn't affect code generation.
 
 ## Examples
@@ -280,7 +280,7 @@ A series for Spanish invoices with country prefix:
 - Start Number: `1`
 - Suffix: (empty)
 
-Generated codes: `ES-00001`, `ES-00002`, `ES-00003`, ... (the `INV` code is internal and never appears in the output)
+Generated codes: `ES-00001`, `ES-00002`, `ES-00003`, ... (with the `INV` series code, documents read `INV-ES-00001`)
 
 ### Example 3: year-based series
 
@@ -319,7 +319,7 @@ When creating a new series, set the **Start Number** to the next number in your 
 </Accordion>
 
 <Accordion title="What's the difference between Code and the generated code?">
-The **Code** field is an optional internal identifier for the series (stored in the `code` property). The generated sequential code (returned in the `code` field of an entry) is the formatted string that includes prefix, padded number, and suffix (e.g., `ES-00001`).
+The **Code** field is the optional series code (stored in the series' `code` property), which the workflow step writes to the document's `series` field. The generated sequential code (returned in the `code` field of an entry) is the formatted string that includes prefix, padded number, and suffix (e.g., `ES-00001`) and goes in the document's `code` field. Together they read `INV-ES-00001`.
 </Accordion>
 
 <Accordion title="Can I modify a series after creating it?">
