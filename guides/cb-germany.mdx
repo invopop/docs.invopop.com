@@ -124,18 +124,23 @@ These must be in place in Chargebee:
 
     **1. Bank details**
 
-    When an invoice is paid by bank transfer, ZUGFeRD requires bank details to be present on the invoice. Chargebee typically includes this information in its PDF template, but it is not available via the API, so we cannot fetch it automatically. You will need to add your IBAN and BIC/SWIFT code directly into the **Add bank details** workflow step. Both fields are required.
+    When an invoice is paid by bank transfer, ZUGFeRD requires bank details to be present on the invoice. They come from one of two places:
 
-    The step adds your bank details when the invoice has no payment instructions, or has bank transfer as its payment means, such as [offline payments](https://www.chargebee.com/docs/payments/2.0/offline-checkout/offline_payments). For these invoices, Chargebee has no information about the destination account, so the bank details need to be included manually in the workflow.
+    - **Virtual bank account:** if a customer pays to a virtual bank account in Chargebee, for example a Stripe virtual IBAN, the app adds that account to the invoice. You don't need to fill anything for that customer.
+    - **Add bank details step:** for other bank transfer invoices, such as [offline payments](https://www.chargebee.com/docs/payments/2.0/offline-checkout/offline_payments), Chargebee gives no destination account. Fill your IBAN and BIC/SWIFT code in the **Add bank details** workflow step. Both fields are required.
 
-    The step also runs only on invoices with a due date. Paid invoices and credit notes have none, so they get no bank details. A ZUGFeRD credit note with bank transfer as its payment means but no IBAN fails validation with `CII-SR-470`.
+    The step runs when the invoice has no payment instructions, or has bank transfer as its payment means. It also covers paid invoices and credit notes without bank details.
+
+    Workflows created from an older template end the step's condition with `&& doc?.payment?.terms?.due_dates != nil`. Remove that line. It skips paid invoices and credit notes. A ZUGFeRD credit note with bank transfer as its payment means but no IBAN fails validation with `CII-SR-470`.
 
     <Warning>
-      If you issue credit notes, edit the condition of the **Add bank details** step and remove its last line:
+      The step replaces the bank details already on the invoice, including a customer's virtual IBAN. If any customer pays to a virtual bank account, add this line at the end of the step's condition:
 
       ```
-      && doc?.payment?.terms?.due_dates != nil
+      && len(doc?.payment?.instructions?.credit_transfer ?? []) == 0
       ```
+
+      The step then fills only invoices without a bank account.
     </Warning>
 
     <Tabs>
@@ -164,18 +169,23 @@ These must be in place in Chargebee:
 
     **2. Bank details**
 
-    XRechnung requires bank details to be present on the invoice. Chargebee typically includes this information in its PDF template, but it is not available via the API, so we cannot fetch it automatically. You will need to add your IBAN (and optionally your BIC/SWIFT code) directly into the **Add bank details** workflow step. The IBAN alone is sufficient.
+    XRechnung requires bank details to be present on the invoice. They come from one of two places:
 
-    The step runs only on invoices with a due date. Paid invoices and credit notes have none, so they get no bank details. Without other payment instructions, they fail BR-DE-1 (`GOBL-DE-XRECHNUNG-BILL-INVOICE-17`).
+    - **Virtual bank account:** if a customer pays to a virtual bank account in Chargebee, for example a Stripe virtual IBAN, the app adds that account to the invoice. You don't need to fill anything for that customer.
+    - **Add bank details step:** for other invoices, Chargebee gives no destination account. Fill your IBAN, and optionally your BIC/SWIFT code, in the **Add bank details** workflow step. The IBAN alone is sufficient.
+
+    The step runs when the invoice has no payment instructions, or has bank transfer as its payment means. It also covers paid invoices and credit notes without bank details. BR-DE-1 requires payment instructions on every invoice and credit note.
+
+    Workflows created from an older template end the step's condition with `&& doc?.payment?.terms?.due_dates != nil`. Remove that line. It skips paid invoices and credit notes. Without other payment instructions, they fail BR-DE-1 (`GOBL-DE-XRECHNUNG-BILL-INVOICE-17`).
 
     <Warning>
-      Edit the condition of the **Add bank details** step and remove its last line:
+      The step replaces the bank details already on the invoice, including a customer's virtual IBAN. If any customer pays to a virtual bank account, add this line at the end of the step's condition:
 
       ```
-      && doc?.payment?.terms?.due_dates != nil
+      && len(doc?.payment?.instructions?.credit_transfer ?? []) == 0
       ```
 
-      Do this in every XRechnung workflow. BR-DE-1 requires payment instructions on every invoice and credit note.
+      The step then fills only invoices without a bank account.
     </Warning>
 
     **3. Leitweg-ID as the buyer reference (ordering code)**
@@ -205,7 +215,7 @@ These must be in place in Chargebee:
     </Tip>
 
     <Note>
-      The **Add bank details** step includes placeholder `bic` and `iban` fields that you must fill in with your own banking details. Note that Chargebee typically includes bank details directly in their PDF template, meaning this information is not available via the API for us to fetch automatically. As a result, bank details need to be added manually to the workflow step.
+      The **Add bank details** step includes placeholder `bic` and `iban` fields that you must fill in with your own banking details. The app fetches bank details from Chargebee only for customers with a virtual bank account. Other invoices that need bank details get them from this step.
     </Note>
 
     <Note>
