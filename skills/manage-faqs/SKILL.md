@@ -357,7 +357,6 @@ For single-regime countries, country-level operations or tech content goes into 
 | `compliance/spain.mdx` | `es/composers/page-compliance.mdx` |
 | `apps/spain.mdx` | `es/composers/app-spain.mdx` |
 | `apps/verifactu-spain.mdx` | `es/composers/app-verifactu.mdx` |
-| `apps/ticketbai-spain.mdx` | `es/composers/app-ticketbai.mdx` |
 | `apps/facturae-spain.mdx` | `es/composers/app-facturae.mdx` |
 | `guides/es-verifactu.mdx` | `es/composers/guide-verifactu-invoicing.mdx` |
 | `guides/es-verifactu-supplier.mdx` | `es/composers/guide-verifactu-supplier.mdx` |

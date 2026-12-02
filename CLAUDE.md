@@ -12,16 +12,15 @@ This is the Mintlify-powered documentation site for [docs.invopop.com](https://d
 
 Top-level content directories — each `.mdx` file under these maps directly to a page slug (`/<dir>/<file>`):
 
-- `index.mdx`, `home.mdx` — site root.
+- `index.mdx` — site root.
 - `get-started/` — quickstart, pricing.
 - `compliance/` — per-country compliance pages (one `.mdx` per country, plus regional overviews like `americas.mdx`, `europe.mdx`).
 - `timelines/` — country regulation timelines.
 - `faq/` — per-country FAQ pages. These import a single composer from `snippets/faqs/<country>/composers/page-faq.mdx`.
 - `guides/` — tutorials and how-tos, organised by country, feature, integration.
-- `apps/` — one page per Invopop app (Government, Network, Notify, Format, Document, Storage, Automation, Integrations).
+- `apps/` — one page per Invopop app (Network, Government, Notify, Format, Document, Validation, Storage, Databases, Automation, Integrations).
 - `console/`, `admin/`, `workspace/` — Console and Admin platform docs.
 - `api-ref/` — handwritten API guidance plus one `.mdx` per OpenAPI operation. The operation pages are very thin wrappers around the spec.
-- `changelog/` — changelog entries.
 
 Supporting directories:
 
