@@ -1,12 +1,11 @@
 ---
 title: "Series"
-description: "A series is a placeholder for a counter with number formatting details to be able to generate a code."
+description: "Create numbering series for your documents and use them in workflows to assign sequential codes."
 ---
 
-## Overview
+**Series** are numbering templates that generate unique, sequential identifiers for your documents. Most countries require business documents such as invoices to be numbered in sequence, without gaps or duplicates.
 
-**Series** allow users to configure numbering templates for any document that requires unique sequential identifiers (such as invoices). Each series defines how numbers are formatted, including prefixes, suffixes, and zero-padding rules. For example, a series configured with the options on the left produces identifiers like those in the right box: 
-
+Each series defines how numbers are formatted, including prefixes, suffixes and zero-padding. For example, a series configured with the options on the left numbers documents like those in the right box:
 
 <div class="flex gap-8">
 	<div class="grow">
@@ -26,12 +25,20 @@ description: "A series is a placeholder for a counter with number formatting det
 	</div>
 </div>
 
-## Create a new series
+The two parts are stored separately. The **Add sequential code** workflow step writes the series code (`INV`) to the document's `series` field and the generated number (`ES-00001`) to its `code` field. Invoices show the two joined with a dash.
+
+## Create a series
+
+1. Open **Configuration → Series** in the [Console](https://console.invopop.com).
+2. Click the button to create a new series.
+3. Fill in the fields described below.
+4. Check the **Preview** on the right side of the form, which shows the resulting code for the values you have entered.
+5. Click <kbd>Save</kbd>.
 
 <Frame>
     <img
     src="/assets/console/series-create.png"
-    alt="Create series form"
+    alt="Create series form with the preview panel showing INV-ES-00001"
   />
 </Frame>
 
@@ -45,54 +52,84 @@ description: "A series is a placeholder for a counter with number formatting det
 | **Suffix** (Optional)      | Text appended after the numeric part.                                                                          | `suffix`                                | 
 | **Description** (Optional) | Free text for internal documentation or identification.                                                        | `description`                           |
 
+Series can also be created through the API. See the [Sequences overview](/api-ref/sequences/introduction).
 
-## Preview panel
+## Use a series in a workflow
 
-On the right side of the form, the UI displays a **live preview** of the resulting code based on the current field values.
-For example:
-
-```
-INV-ES-00001
-```
-
-Here you can verify the final output format before saving.
-
-## Using your series
-
-You will be able to use the series you've created from the API or through the "Add sequential code" step in your workflow. This will ensure your invoice numbers remain numbered correctly, as many regimes require not only unique invoice identifiers but also sequential numbering.
-
-
-### 'Add sequential code' workflow step
+The most common way to use a series is the **Add sequential code** step. It generates the next number in the sequence and adds it to the document.
 
 <Frame>
-	<img src="/assets/console/add-dynamic-sequence.png" width="398" />
+	<img src="/assets/console/add-dynamic-sequence.png" width="398" alt="Add sequential code step configured with a dynamic sequence" />
 </Frame>
 
-This workflow step allows you to use previously created Series, or to use a new numbering sequence tied specifically to the Tax ID and the series of the originating document. If "Dynamic sequence" is selected, the document must have a `series` defined.
+The step's **Sequence** field offers two options:
 
+- **Dynamic** (the default): the step creates a series automatically for each combination of supplier tax ID and `series` found in the document, and reuses it on later runs. This suits workflows that number documents for several suppliers or several series codes, since each combination gets its own counter.
+- **An existing series**: the step always takes numbers from the series you select, which you have created beforehand.
+
+With **Dynamic**, enter a **Name** for the series the step creates, and optionally a prefix, suffix, padding and start number. Padding defaults to 6 and the start number to 1. The document must already contain a `series` value and a supplier tax ID, otherwise the step fails.
+
+The step is skipped if the document already has a `code` or is signed.
+
+### Choose the series for each job
+
+If you need to specify which series to use at runtime, rather than fixing it in the workflow configuration, you can pass a `sequence-series-id` argument when creating a job. This is useful when different documents in the same workflow should use different pre-created series.
+
+To use this feature, include the series UUID in the job's `args` map with the key `sequence-series-id` when calling the [create a job](/api-ref/transform/jobs/create-a-job-put) endpoint:
+
+```json
+{
+  "workflow_id": "your-workflow-uuid",
+  "silo_entry_id": "your-silo-entry-uuid",
+  "args": {
+    "sequence-series-id": "835bb1ca-e7c4-41e6-9e88-464de54cc08e"
+  }
+}
+```
+
+When `sequence-series-id` is provided:
+
+- The workflow must contain an **Add sequential code** step. The argument does not add the step for you; it only determines which series the existing step uses.
+- The step's own series configuration (dynamic or existing) is **ignored** in favor of the series specified by the argument.
+- The value must be a valid UUID referencing an existing series created via the API or Console.
+- If the series does not exist, the task fails with a `"sequence not found"` error. No series is created automatically.
+- If `sequence-series-id` is not provided or is empty, the workflow step falls back to its normal behavior (dynamic or existing series from the configuration).
 
 ## Tips
 
-* Use **prefixes** for country or business unit codes (e.g., `ES-`, `FR-`, `US-`).
-* Adjust **padding** to maintain consistent visual width across codes, and make sure you choose a length adequate for your invoicing volume.
-* **Start Number** will usually be `1`, unless you are continuing a series.
-* **Code** becomes the document's `series` (the `INV` in `INV-ES-00001`); the prefix, number and suffix become its `code`.
+* Use **prefixes** for country or business unit codes (e.g., `ES-`, `FR-`, `US-`), and keep prefixes and suffixes short.
+* Choose a **padding** that fits your volume: `3` covers up to 999 documents, `6` up to 999,999.
+* **Start Number** is usually `1`. If you are continuing a series from another system, set it to the next number in your sequence. It only applies before the first number is issued.
+* Create **separate series** for each document type, such as invoices and credit notes. Many countries require it, and some prescribe the format: Portugal, for example, requires document type prefixes such as `FT` for invoices and `NC` for credit notes.
+* If you use a **year suffix** such as `-2026` to restart numbering annually, create a new series each year.
 * **Description** is for internal organization only.
-
-## Related resources
-
-|    |    |
-|-----------|------------|
-|  API Reference | <Icon icon="code" /> [Sequences - Introduction](/api-ref/sequences/introduction)<br /><Icon icon="code" /> [Series - Overview](/api-ref/sequences/series/overview)<br /><Icon icon="code" /> [Series - Fetch all series](/api-ref/sequences/series/fetch-all-series)<br /><Icon icon="code" /> [Series - Create a series](/api-ref/sequences/series/create-a-series)<br /><Icon icon="code" /> [Series - Fetch a series](/api-ref/sequences/series/fetch-a-series)<br /><Icon icon="code" /> [Entries - Overview](/api-ref/sequences/entries/overview)<br /><Icon icon="code" /> [Entries - Fetch all series entries](/api-ref/sequences/entries/fetch-all-series-entries)<br /><Icon icon="code" /> [Entries - Create a series entry](/api-ref/sequences/entries/create-a-series-entry)<br /><Icon icon="code" /> [Entries - Fetch a series entry](/api-ref/sequences/entries/fetch-a-series-entry)|
-|  Related Guides | <Icon icon="book" /> [Series Guide](/guides/series) |
 
 ## FAQ
 
 <AccordionGroup>
 	<Accordion title="Job fails with 'series required when code_id not present'">
-		 This happens because you have not defined a `series` in your document. This is used to determine which dynamic sequence to assign in the "Add sequential code" workflow step.
+		The document has no `series` defined. The **Add sequential code** step needs it to decide which dynamic series to use.
 	</Accordion>
 	<Accordion title="Should I use a different series for each document type?">
-		Many jurisdictions require separate numbering series for different document types; e.g., one for standard invoices and another for credit notes. Even when it’s not mandatory, keeping distinct series is simply good practice and makes administration easier, so we recommend this approach.
+		Many jurisdictions require separate numbering series for different document types, for example one for standard invoices and another for credit notes. Even when it is not mandatory, distinct series make administration easier, so we recommend it.
+	</Accordion>
+	<Accordion title="What happens if I reach the maximum number in a series?">
+		If you reach the maximum for the padding (for example `999999` with a padding of `6`), create a new series or increase the padding. Plan the padding for your expected volume.
+	</Accordion>
+	<Accordion title="Can I skip numbers in a series?">
+		No. Each entry receives the next number, without skips or duplicates. If you need to account for voided documents, handle that in your own records.
+	</Accordion>
+	<Accordion title="How do I continue a series from another system?">
+		Set the **Start Number** to the next number in your existing sequence. For example, if your last invoice was number 100, create the series with a start number of `101`.
+	</Accordion>
+	<Accordion title="Can I modify a series after creating it?">
+		You can update some properties through the API, but changes may affect how later numbers look compared with existing ones. The start number only applies before the first number is issued.
 	</Accordion>
 </AccordionGroup>
+
+## Related resources
+
+|    |    |
+|-----------|------------|
+|  API reference | <Icon icon="code" /> [Sequences - Introduction](/api-ref/sequences/introduction)<br /><Icon icon="code" /> [Series - Overview](/api-ref/sequences/series/overview)<br /><Icon icon="code" /> [Series - Fetch all series](/api-ref/sequences/series/fetch-all-series)<br /><Icon icon="code" /> [Series - Create a series](/api-ref/sequences/series/create-a-series)<br /><Icon icon="code" /> [Series - Fetch a series](/api-ref/sequences/series/fetch-a-series)<br /><Icon icon="code" /> [Entries - Overview](/api-ref/sequences/entries/overview)<br /><Icon icon="code" /> [Entries - Fetch all series entries](/api-ref/sequences/entries/fetch-all-series-entries)<br /><Icon icon="code" /> [Entries - Create a series entry](/api-ref/sequences/entries/create-a-series-entry)<br /><Icon icon="code" /> [Entries - Fetch a series entry](/api-ref/sequences/entries/fetch-a-series-entry) |
+|  Related pages | <Icon icon="book" /> [How to create a workflow](/console/workflow-create) |
