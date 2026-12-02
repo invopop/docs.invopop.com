@@ -55,7 +55,7 @@ Invopop issues, receives and processes business documents in compliance with loc
 ## Reference
 
 - API reference: https://docs.invopop.com/api-ref/introduction.md
-- Workflows: https://docs.invopop.com/guides/workflows.md
+- Workflows: https://docs.invopop.com/console/workflow-intro.md
 - Webhooks: https://docs.invopop.com/guides/webhooks.md
 - Corrections: https://docs.invopop.com/guides/correct-invoice.md
 - White label: https://docs.invopop.com/workspace/white-label.md
