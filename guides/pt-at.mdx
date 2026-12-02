@@ -234,11 +234,59 @@ Notice:
 - in the built version, the VAT and `totals.payable` are both `0.00`, and,
 - the invoice stays a standard invoice (`FT`), so keep its `FT ` series. A deduction is not a payment, so it doesn't turn the invoice into an invoice-receipt (`FR`).
 
+#### Example: several deposits
+
+To deduct several deposits, list each deposit invoice in `preceding` and add one deduction for each. Then set `pt-saft-reference` yourself on every deduction, to the number of its deposit invoice: its series, a slash, and its code (for example `FT SERIES-A/2`). The addon only fills in the extension when the invoice has a single preceding document.
+
+In this partial example, we're issuing a final invoice for two hotel rooms. The customer paid a 50% deposit for each room, invoiced earlier as `FT SERIES-A/1` and `FT SERIES-A/2`.
+
+```json
+{
+  "$schema": "https://gobl.org/draft-0/bill/invoice",
+  "$regime": "PT",
+  "$addons": ["pt-saft-v1"],
+  "series": "FT SERIES-A",
+  "preceding": [
+    { "series": "FT SERIES-A", "code": "1", "issue_date": "2024-08-01" },
+    { "series": "FT SERIES-A", "code": "2", "issue_date": "2024-08-02" }
+  ],
+  "lines": [
+    {
+      "i": 1,
+      "quantity": "2",
+      "item": { "name": "Hotel room", "price": "100.00" },
+      "taxes": [{ "cat": "VAT", "rate": "reduced" }]
+    }
+  ],
+  "discounts": [
+    {
+      "key": "deduction",
+      "reason": "50% deposit for room 1",
+      "amount": "50.00",
+      "taxes": [{ "cat": "VAT", "rate": "reduced" }],
+      "ext": { "pt-saft-reference": "FT SERIES-A/1" }
+    },
+    {
+      "key": "deduction",
+      "reason": "50% deposit for room 2",
+      "amount": "50.00",
+      "taxes": [{ "cat": "VAT", "rate": "reduced" }],
+      "ext": { "pt-saft-reference": "FT SERIES-A/2" }
+    }
+  ]
+}
+```
+
+Notice:
+
+- each deposit invoice has its own entry in `preceding`,
+- each deduction has a `reason`, shown as the description of its line, and,
+- each deduction sets `pt-saft-reference` to the deposit invoice it deducts.
+
 Keep in mind:
 
 - Deductions are only accepted on standard invoices (`FT`), simplified invoices (`FS`) and invoice-receipts (`FR`). Credit notes, debit notes, proformas and other work documents, such as `OU`, reject them.
 - The deductions can't take the invoice total, or the amount to pay, below 0. Both can be 0.
-- To deduct several deposits, list each deposit invoice in `preceding` and add one deduction for each. Then set `pt-saft-reference` yourself on every deduction, to the number of its deposit invoice (for example `FT SERIES-A/2`).
 - If the customer pays the rest when you issue the final invoice, record that payment in `payment.advances`. If the advances cover the amount left to pay, the addon turns the invoice into an invoice-receipt (`FR`), so use an `FR ` series. This applies when you don't set the [`pt-saft-invoice-type`](https://docs.gobl.org/addons/pt-saft-v1#invoice-type) extension yourself.
 
 ### Cancel a document
