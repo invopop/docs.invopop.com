@@ -252,6 +252,8 @@ If the guide spans several tasks, use the same task-organised shape as `app-<reg
 
 In BE, DE, FR, NO composers, Peppol acts as another scope alongside the country scope and any country-specific regimes:
 
+Germany imports only the Peppol `compliance` and `receiving` leaves. German suppliers register through the Germany app, not Peppol's own registration, so the shared `supplier` leaf does not apply, and the German `invoicing` leaf holds its own Peppol answers.
+
 ```mdx
 import PepCompliance from '/snippets/faqs/peppol/leaves/compliance.mdx';
 import PepInv from '/snippets/faqs/peppol/leaves/invoicing.mdx';
@@ -338,7 +340,10 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/cb-denmark.mdx` | `dk/composers/guide-peppol-invoicing.mdx` |
 | `faq/germany.mdx` | `de/composers/page-faq.mdx` |
 | `compliance/germany.mdx` | `de/composers/page-compliance.mdx` |
-| `guides/de-ubl.mdx` | `de/composers/guide-peppol-invoicing.mdx` |
+| `apps/germany.mdx` | `de/composers/app-germany.mdx` |
+| `guides/de-invoicing.mdx` | `de/composers/guide-peppol-invoicing.mdx` |
+| `guides/de-registration.mdx` | `de/composers/guide-peppol-supplier.mdx` |
+| `guides/de-receiving.mdx` | `de/composers/guide-peppol-receiving.mdx` |
 | `guides/cb-germany.mdx` | `de/composers/guide-peppol-invoicing.mdx` |
 | `faq/finland.mdx` | `fi/composers/page-faq.mdx` |
 | `compliance/finland.mdx` | `fi/composers/page-compliance.mdx` |
@@ -348,13 +353,10 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/fi-finvoice-receiving.mdx` | `fi/composers/guide-finvoice-receiving.mdx` |
 | `faq/croatia.mdx` | `hr/composers/page-faq.mdx` |
 | `compliance/croatia.mdx` | `hr/composers/page-compliance.mdx` |
-| `faq/hungary.mdx` | `hu/composers/page-faq.mdx` |
-| `compliance/hungary.mdx` | `hu/composers/page-compliance.mdx` |
 | `faq/spain.mdx` | `es/composers/page-faq.mdx` |
 | `compliance/spain.mdx` | `es/composers/page-compliance.mdx` |
 | `apps/spain.mdx` | `es/composers/app-spain.mdx` |
 | `apps/verifactu-spain.mdx` | `es/composers/app-verifactu.mdx` |
-| `apps/ticketbai-spain.mdx` | `es/composers/app-ticketbai.mdx` |
 | `apps/facturae-spain.mdx` | `es/composers/app-facturae.mdx` |
 | `guides/es-verifactu.mdx` | `es/composers/guide-verifactu-invoicing.mdx` |
 | `guides/es-verifactu-supplier.mdx` | `es/composers/guide-verifactu-supplier.mdx` |

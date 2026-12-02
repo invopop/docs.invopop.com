@@ -198,7 +198,7 @@ Every service is versioned in the path (`/silo/v1`, `/transform/v1`, `/sequence/
 | Issue invoices in a country, with template and examples | `https://docs.invopop.com/guides/<iso2>-<regime>.md` |
 | Country FAQ and authority error codes | `https://docs.invopop.com/faq/<country>.md` |
 | What a workflow step does | `https://docs.invopop.com/apps/<app>.md` |
-| Workflows, conditions, error handling | `https://docs.invopop.com/guides/workflows.md` |
+| Workflows, conditions, error handling | `https://docs.invopop.com/console/workflow-intro.md`, `https://docs.invopop.com/console/workflow-conditions.md` |
 | Webhooks | `https://docs.invopop.com/guides/webhooks.md` |
 | Corrections | `https://docs.invopop.com/guides/correct-invoice.md` |
 | White label (invoicing on behalf of your customers) | `https://docs.invopop.com/workspace/white-label.md` |
