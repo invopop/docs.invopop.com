@@ -7,6 +7,8 @@ description: Register suppliers with ILYDA to issue invoices through the Greek I
 import Supplier from '/snippets/parties/gr/supplier.mdx';
 import GreeceResources from '/snippets/tables/greece-resources.mdx';
 import FAQ from '/snippets/faqs/gr/composers/guide-mydata-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+import RegisterWorkflow, { grIaprRegisterWorkflow } from '/snippets/workflows/gr/iapr-register.mdx';
 
 ## Introduction
 
@@ -55,6 +57,21 @@ The ILYDA Greece app will send your invoices to the appropriate environment base
 
 </Step>
 
+<Step title="Add the registration workflow">
+
+The registration workflow sends the supplier's registration to ILYDA and then waits until ILYDA decides on it. Create a workflow in your workspace with the two steps below, or copy the JSON from the Code tab:
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={grIaprRegisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    <RegisterWorkflow />
+  </Tab>
+</Tabs>
+
+</Step>
+
 </Steps>
 
 ## Register a supplier
@@ -92,7 +109,9 @@ Take note of the date the authorization was submitted — you will need it in th
 
 <Step title="Create the registration in the Console">
 
-Create the supplier's party in the Console, with the details listed in the next step. Then run the register action of the [ILYDA Greece app](/apps/ilyda-greece) on the party. The action publishes the registration link on the party's entry. Open the party in the Console to copy the link, and send it to the supplier.
+Create the supplier's party in the Console, with the details listed in the next step. Then run the registration workflow on the party. Its first step, the register action of the [ILYDA Greece app](/apps/ilyda-greece), checks the details and publishes the registration link on the party's entry. Open the party in the Console to copy the link, and send it to the supplier.
+
+If the registration link is not published, check the workflow run for the reason. A supplier whose TIN is not Greek, or that has no TIN code, can't be registered.
 
 </Step>
 
@@ -151,6 +170,26 @@ If ILYDA finds a problem it can't fix through the form, it contacts [support@inv
 </Step>
 
 </Steps>
+
+## Send the link and wait for ILYDA
+
+### Sending the link
+
+The register step publishes the link under the `approval-link` key in the entry's meta, in the Meta tab of the entry's right sidebar. Copy the `link_url` value and send it to the supplier. The link expires after 32 days. If it expires, or the supplier needs a new one, run the registration workflow on the party again to publish a fresh link.
+
+### When to wait
+
+The wait step holds the workflow until ILYDA decides. Use the workflow's status to see where the registration stands:
+
+| Status | What the wait step does | What to do |
+|---|---|---|
+| **Pending** | Stays queued while the supplier checks their details and signs. | Wait. Follow up with the supplier if they haven't finished. |
+| **Reviewing** | Stays queued while ILYDA reviews the registration. | Wait. ILYDA is notified by email and enables the supplier. |
+| **Approved** | Completes OK. | The supplier is active. You can send invoices for them. |
+| **Rejected** | Fails with ILYDA's reason. | Fix the details the reason points to, then run the registration workflow again to open a new registration. |
+| **Canceled** | Fails and asks you to run the workflow again. | Run the registration workflow again to open a new registration. |
+
+Don't send invoices for a supplier until its wait step has completed OK.
 
 At this point, you're ready to start sending invoices on behalf of the supplier. Head over to the [myDATA issuing invoices guide](/guides/gr-iapr) to continue.
 
