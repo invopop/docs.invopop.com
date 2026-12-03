@@ -1,0 +1,85 @@
+---
+title: "Run a workflow"
+sidebarTitle: "Run"
+description: "Start a job from a document, from the workflow editor or list, or through the API, with or without arguments."
+---
+
+Workflows in Invopop can be executed through the following methods:
+
+- Manually via the Invopop Console
+- Via API calls to the [create job endpoint](/api-ref/transform/jobs/create-a-job-put)
+- Automatically by an embedded application.
+
+Workflows are executed on _silo entries_ (such as invoices or suppliers). This action creates a _job_. When a job is run, the silo entry will be updated with any changes or attachments generated during processing. The status of a job can be seen in the silo entry's activity tab, or in [Job history](/console/workflow-history), accessible from the left sidebar.
+
+## Running from the Console
+
+There are three ways to run a workflow from the Console:
+
+### From a silo entry
+
+While viewing an invoice, supplier, or other silo entry, click <kbd>Run Workflow</kbd> in the top toolbar.
+
+<Frame>
+<img src="/assets/guides/workflow-run-job-from-entry.png" width="100%" alt="Run Workflow button in the silo entry toolbar" />
+</Frame>
+
+This opens a panel where you search for and select the workflow to run. The current entry is used as the document automatically.
+
+<Frame>
+<img src="/assets/guides/workflows-run-selected-entry.png" width="340" alt="Workflow selection panel from a silo entry" />
+</Frame>
+
+Click <kbd>Run Workflow</kbd> to create the job. This method does not support passing arguments: the job runs with the selected entry only.
+
+### From the workflow editor or list
+
+You can also start a run from the workflow side:
+
+- **From the workflow editor**: Click the **Run** button in the top bar while viewing a workflow.
+
+<Frame>
+<img src="/assets/guides/workflow-run-job-from-editor.png" width="100%" alt="Run button in the workflow editor" />
+</Frame>
+
+- **From the workflow list**: Click the `...` menu on any workflow row and select **Run**.
+
+<Frame>
+<img src="/assets/guides/workflow-run-job-from-table.png" width="100%" alt="Run option in the workflow list menu" />
+</Frame>
+
+Both options open a panel where you configure the job inputs:
+
+<Frame>
+<img src="/assets/guides/workflow-run-select.png" width="340" alt="Run workflow panel with document and arguments fields" />
+</Frame>
+
+- **Select a document**: Search for and select an existing silo entry (invoice, supplier, etc.) to process.
+- **Arguments**: Provide string key-value pairs that will be passed to the workflow steps. The specific keys and values depend on the workflow. For example, a KSeF import workflow might expect a `ksef-number` and `nip` argument.
+
+A job requires **at least one** of these: a document or arguments. You can also provide both. For example, a sync workflow may need a party document selected _and_ date range arguments.
+
+<Frame>
+<img src="/assets/guides/workflow-run-select-filled.png" width="340" alt="Run workflow panel with a document and arguments filled in" />
+</Frame>
+
+Click <kbd>Run workflow</kbd> to create the job.
+
+<Note>
+  When a job is run with arguments only and no document selected, the workflow will typically create a new silo entry or fetch an existing one based on the arguments provided. For example, an import workflow receiving a document identifier as an argument will download the document and create a corresponding silo entry automatically.
+</Note>
+
+## Running from the API
+
+Create a job with the [create job endpoint](/api-ref/transform/jobs/create-a-job-put), giving it the workflow and its input:
+
+- `silo_entry_id`: the silo entry to process. This is the preferred input and can be combined with `args`.
+- `args`: the arguments the workflow expects. Send them alone for workflows that create or fetch their own entry, such as imports.
+- `data`: a raw GOBL document, which is stored as a new silo entry before processing. It is only used when the job has neither `silo_entry_id` nor `args`. Use [webhooks](/guides/webhooks) to be notified when the job finishes.
+
+## Related resources
+
+|    |    |
+|-----------|------------|
+|  API reference | <Icon icon="code" /> [Create a job (PUT)](/api-ref/transform/jobs/create-a-job-put)<br /><Icon icon="code" /> [Create a job (POST)](/api-ref/transform/jobs/create-a-job-post)<br /><Icon icon="code" /> [Fetch a job](/api-ref/transform/jobs/fetch-a-job) |
+|  Related pages | <Icon icon="book" /> [Job history](/console/workflow-history)<br /><Icon icon="book" /> [Conditions and error handling](/console/workflow-conditions) |

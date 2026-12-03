@@ -12,16 +12,15 @@ This is the Mintlify-powered documentation site for [docs.invopop.com](https://d
 
 Top-level content directories — each `.mdx` file under these maps directly to a page slug (`/<dir>/<file>`):
 
-- `index.mdx`, `home.mdx` — site root.
+- `index.mdx` — site root.
 - `get-started/` — quickstart, pricing.
 - `compliance/` — per-country compliance pages (one `.mdx` per country, plus regional overviews like `americas.mdx`, `europe.mdx`).
 - `timelines/` — country regulation timelines.
 - `faq/` — per-country FAQ pages. These import a single composer from `snippets/faqs/<country>/composers/page-faq.mdx`.
 - `guides/` — tutorials and how-tos, organised by country, feature, integration.
-- `apps/` — one page per Invopop app (Government, Network, Notify, Format, Document, Storage, Automation, Integrations).
+- `apps/` — one page per Invopop app (Network, Government, Notify, Format, Document, Validation, Storage, Databases, Automation, Integrations).
 - `console/`, `admin/`, `workspace/` — Console and Admin platform docs.
 - `api-ref/` — handwritten API guidance plus one `.mdx` per OpenAPI operation. The operation pages are very thin wrappers around the spec.
-- `changelog/` — changelog entries.
 
 Supporting directories:
 
@@ -48,6 +47,7 @@ Tabs (in order): Get Started, Platform, Guides, Apps, API Reference. The country
 - `snippets/payments/`, `snippets/deliveries/`, `snippets/documents/`, `snippets/coverage/` — country-scoped GOBL examples for other document/flow types, same `.min.mdx`/`.mdx` pairing where applicable.
 - `snippets/workflows/<country|integration>/` — reusable workflow descriptions, one combined `<name>.mdx` per workflow. Each file holds `export const <unique>Workflow = {…}` followed by the fenced ` ```json ` block of the same JSON. Guides import both from the one file (`import WorkflowExample, { <unique>Workflow } from '…/<name>.mdx'`): the default renders the code view, and the named export feeds `<WorkflowDiagram workflow={…} />` from `snippets/components/workflow.jsx`, which renders a console-style step list (branches, notes, state chips via `<Badge>`, per-provider icons from its `providerIcons` map). Most of these files are **generated**: [invopop/console](https://github.com/invopop/console) syncs them from its `templates/workflows/*.json` via `scripts/generate-workflow-data.py`, so edit the console template and let the sync PR update the snippet (hand-edits get overwritten). Docs-only workflows (dk nemhandel, fi finvoice, stripe-france) are maintained by hand in the same combined format — keep the export and the fence in sync when editing. Constraints: export names must be globally unique (never `workflow`; convention: camelCase of `<dir>-<file>` + `Workflow`, collapsing a leading slug word that repeats the directory, e.g. `it/italy-send-invoice` → `itSendInvoiceWorkflow`); import without aliasing (`{ x as y }` double-declares in Mintlify's inlining). Mixing the const export with markdown content in one snippet used to compile to an `undefined` stub on fresh builds — fixed as of Mintlify CLI 4.2.x (verified on a cold build); if a workflow section ever renders empty on a fresh deploy, suspect this first. Mintlify's built-in components (`Badge`, etc.) are in scope inside custom snippet JSX without imports. Beware that Mintlify only compiles Tailwind classes written as static `className` literals; dynamically-assembled class strings silently don't style.
 - `snippets/tables/<country>-resources.mdx` — country resource tables embedded by compliance pages.
+- `snippets/guides/<country>/` — prose shared verbatim by several guides for one country. Currently `es/valid-signatures.mdx` (accepted digital-signature providers), imported by the three Spain supplier guides. Only extract text that is literally identical; keep regime-specific wording in the guide.
 - `snippets/tools/` — self-contained interactive helpers, each an `<Accordion>` wrapping a component from `snippets/components/` plus a `<CodeGroup>` carrying the same logic as copyable code. The code block is not redundant: custom JSX doesn't survive into the `.md` export, so it is the only version agents reading the docs can use. Currently `fr-test-party.mdx` (Chorus Pro test SIREN → GOBL party), imported by `guides/fr-chorus-pro-supplier.mdx` and `snippets/invoices/fr/chorus-pro-accordion.mdx`.
 
 When you import a snippet, prefer giving the import a country-prefixed component name to avoid collisions when a page composes snippets from multiple countries (e.g. `EsCompliance`, `VfInv`).
