@@ -212,13 +212,13 @@ The whole registration process can also be completed programmatically. This is u
 
     | Field | Required | Description |
     | --- | --- | --- |
-    | `fiscal_id` | Yes | The supplier's Partita IVA, without the `IT` country prefix. |
+    | `fiscal_id` | Yes | The supplier's Partita IVA, without the `IT` country prefix. It must match the Partita IVA the supplier was registered with, or the request is rejected. |
     | `codice_fiscale` | Yes | The supplier's _codice fiscale_. It will be stored in the supplier party for future use. |
     | `password` | Yes | The supplier's AdE portal password. |
     | `pin` | Yes | The supplier's AdE portal PIN. |
     | `email` | No | Email address to receive AdE notifications. Updates the supplier party if changed. |
 
-    A `200` response means the registration is complete and the post-registration workflow configured in the app will be launched. Errors are returned as `{"error": "<message>"}` with a `400` status for client errors (invalid or expired link, missing fields) or `500` for server errors.
+    A `200` response means the registration is complete and the post-registration workflow configured in the app will be launched. A `400` response means the request can't be accepted as sent, and the body, `{"error": "<message>"}`, says why: the link is invalid or expired, a required field is missing, the `fiscal_id` doesn't match the supplier's Partita IVA (the message shows both values), or the supplier was unregistered after the link was created. In that last case, run the registration workflow again and use the new link.
 
     The same endpoint can be called again with the same link to update the supplier's credentials when they expire.
   </Step>
