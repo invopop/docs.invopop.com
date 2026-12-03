@@ -115,11 +115,13 @@ In live workspaces both halves are needed: the recipient code registered at Agen
 
 Every delivery goes through three stages.
 
-1. **Receive.** SDI posts the invoice to Invopop, which stores the original FatturaPA file and its delivery metadata before doing anything else, then acknowledges the delivery. Once acknowledged, SDI considers the invoice delivered and will not send it again — which is why the original bytes are stored first. Repeat deliveries of the same invoice are recognised by SDI's delivery identifier and never duplicate.
+1. **Receive.** SDI posts the invoice to Invopop, which stores the original FatturaPA file and its delivery metadata before doing anything else, then acknowledges the delivery. Once acknowledged, SDI considers the invoice delivered and will not send it again — which is why the original bytes are stored first. Repeat deliveries of the same invoice are recognised by SDI's transmission identifier (`IdentificativoSdI`) and never duplicate.
 
 2. **Route.** Invopop reads the addressee's fiscal ID out of the invoice itself and looks it up among the registered companies. On a match, it starts your import workflow in the owning workspace. An invoice addressed to a company nobody registered is held rather than lost, but it is not processed until that is resolved.
 
-3. **Import.** The import step converts the FatturaPA document into a GOBL invoice and creates the entry, with two files attached: the original XML exactly as delivered (`sdi-inbound-invoice`) and SDI's delivery metadata (`sdi-inbound-metadata`), when SDI provided one.
+3. **Import.** The import step converts the FatturaPA document into a GOBL invoice and creates the entry, with the original file attached exactly as delivered (`sdi-inbound-invoice`) and SDI's delivery metadata (`sdi-inbound-metadata`), when SDI provided one. Signed invoices arrive as a `.p7m` file; for those, the FatturaPA XML extracted from it is attached too (`sdi-inbound-extracted`), so there is always a readable copy. The metadata file is the XML SDI sends with each invoice, carrying the `IdentificativoSdI`, the file name and the recipient code it was addressed to.
+
+The entry also carries SDI's identifier in the `sdi-inbound-id` meta key. That's the number the invoice is known by at SDI and with the tax authority. It shows in the entry's details in the Console and in the `meta` list when you fetch the entry through the API, so you don't need to parse the metadata file to read it. Invoices you send carry their identifier the same way, under `sdi-outbound-id`.
 
 Received invoices appear in your **Expenses** folder. If conversion fails, the step returns `KO`, but the original file stays stored — the invoice can be re-processed later without SDI needing to redeliver it.
 
