@@ -1,0 +1,145 @@
+export const nzRegisterWorkflow = {
+    "name": "New Zealand register supplier",
+    "description": "Approve a New Zealand supplier, check its NZBN and register it with Peppol",
+    "schema": "org/party",
+    "steps": [
+        {
+            "id": "f5982355-1439-4fde-98cb-8d47d6626508",
+            "name": "Start approval",
+            "provider": "gov-nz.approval.start",
+            "notes": "Checks the party and publishes the onboarding link"
+        },
+        {
+            "id": "36b7d91d-429c-4e44-85d8-d537dc32ccf9",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "4f962b89-d5bf-4e16-a374-175e97613e8b",
+            "name": "Wait for approval",
+            "provider": "gov-nz.approval.wait",
+            "notes": "Pauses until the supplier completes the onboarding and it is approved"
+        },
+        {
+            "id": "8278ca7a-b36c-4ccb-a5c2-53ae7e626ef6",
+            "name": "Register",
+            "provider": "gov-nz.register",
+            "config": {
+                "mode": "simulation"
+            },
+            "notes": "Checks the NZBN on the NZBN Register and registers the supplier"
+        },
+        {
+            "id": "54c5a9cd-4d0c-48e9-989a-62f10993fab3",
+            "name": "Register party on Peppol",
+            "provider": "peppol.register",
+            "summary": "Send and receive · documents of the party's country · in Peppol Directory",
+            "config": {
+                "disable": false,
+                "mode": "automatic",
+                "sending_only": false,
+                "doc_groups": [],
+                "directory": true
+            },
+            "notes": "Publishes the party, enabling Peppol routing for sending and receiving"
+        },
+        {
+            "id": "4fab69d0-451a-4197-8b06-2617fc677854",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `registered`{.state .registered}",
+            "config": {
+                "state": "registered"
+            }
+        }
+    ],
+    "rescue": [
+        {
+            "id": "adbdaaf1-9116-4595-b015-cdbe99bc60a5",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
+};
+
+```json New Zealand register supplier workflow
+{
+    "name": "New Zealand register supplier",
+    "description": "Approve a New Zealand supplier, check its NZBN and register it with Peppol",
+    "schema": "org/party",
+    "steps": [
+        {
+            "id": "f5982355-1439-4fde-98cb-8d47d6626508",
+            "name": "Start approval",
+            "provider": "gov-nz.approval.start",
+            "notes": "Checks the party and publishes the onboarding link"
+        },
+        {
+            "id": "36b7d91d-429c-4e44-85d8-d537dc32ccf9",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "4f962b89-d5bf-4e16-a374-175e97613e8b",
+            "name": "Wait for approval",
+            "provider": "gov-nz.approval.wait",
+            "notes": "Pauses until the supplier completes the onboarding and it is approved"
+        },
+        {
+            "id": "8278ca7a-b36c-4ccb-a5c2-53ae7e626ef6",
+            "name": "Register",
+            "provider": "gov-nz.register",
+            "config": {
+                "mode": "simulation"
+            },
+            "notes": "Checks the NZBN on the NZBN Register and registers the supplier"
+        },
+        {
+            "id": "54c5a9cd-4d0c-48e9-989a-62f10993fab3",
+            "name": "Register party on Peppol",
+            "provider": "peppol.register",
+            "summary": "Send and receive · documents of the party's country · in Peppol Directory",
+            "config": {
+                "disable": false,
+                "mode": "automatic",
+                "sending_only": false,
+                "doc_groups": [],
+                "directory": true
+            },
+            "notes": "Publishes the party, enabling Peppol routing for sending and receiving"
+        },
+        {
+            "id": "4fab69d0-451a-4197-8b06-2617fc677854",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `registered`{.state .registered}",
+            "config": {
+                "state": "registered"
+            }
+        }
+    ],
+    "rescue": [
+        {
+            "id": "adbdaaf1-9116-4595-b015-cdbe99bc60a5",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
+}
+```
