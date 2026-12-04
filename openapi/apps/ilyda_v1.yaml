@@ -1,0 +1,516 @@
+# OpenAPI ILYDA v1 Specification
+# This document is created by hand.
+openapi: 3.1.0
+info:
+  contact:
+    email: dev@invopop.com
+    name: Invopop Developers
+  description:
+    Set of end-points for the ILYDA Greece app, to register a supplier with
+    ILYDA for myDATA without the signing page.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  title: ILYDA Greece Service API
+  version: 0.1.0
+servers:
+  - description: production
+    url: https://api.invopop.com
+security:
+  - InvopopAuth: []
+paths:
+  /apps/ilyda/entry/{silo_entry_id}/details:
+    put:
+      operationId: saveEntryDetails
+      summary: Save the supplier's Greek details
+      description: |-
+        Saves the Greek details the ILYDA contract needs and that aren't part
+        of the supplier's party, as the signing page's form does. Each call
+        replaces the details saved before.
+
+        Details with problems are refused with `422`, naming each problem,
+        and nothing is saved. While the registration is pending, the open
+        registration takes the new details; anything already accepted or
+        signed has to be done again. Once the registration has been sent to
+        ILYDA, the details can't change and the call answers `409`.
+
+        The registration workflow's register step must have run on the
+        entry first.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Details"
+            examples:
+              b2b:
+                summary: B2B and B2G only
+                value:
+                  business_activity: "Ξενοδοχειακές υπηρεσίες"
+                  tax_office: "Αθηνών Α"
+                  taxis_authorized_on: "01/12/2026"
+                  document_types: ["b2b", "b2g"]
+              b2c:
+                summary: With B2C, which needs the ISP details
+                value:
+                  business_activity: "Λιανικό εμπόριο τροφίμων"
+                  tax_office: "Θεσσαλονίκης Α"
+                  taxis_authorized_on: "01/12/2026"
+                  document_types: ["b2b", "b2c"]
+                  isp_name: "Nova"
+                  isp_contract_number: "NV-2026-004512"
+                  isp_contract_date: "15/10/2026"
+      responses:
+        "204":
+          description: Details saved.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/ilyda/entry/{silo_entry_id}/terms:
+    get:
+      operationId: fetchEntryTerms
+      summary: Fetch the terms and conditions
+      description: |-
+        Returns the terms and conditions the supplier accepts, as Markdown,
+        to show before recording their acceptance with `POST /terms`.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: The terms and conditions.
+          content:
+            text/markdown:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: acceptEntryTerms
+      summary: Accept the terms and conditions
+      description: |-
+        Records that the supplier accepted the terms and conditions on behalf
+        of the company. Required before `POST /confirm`.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "204":
+          description: Acceptance recorded.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/ilyda/entry/{silo_entry_id}/agreement:
+    get:
+      operationId: fetchEntryAgreement
+      summary: Generate the contract PDF
+      description: |-
+        Generates the service provision contract with ILYDA as a PDF, filled
+        from the supplier's party and Greek details, for the legal
+        representative to read and sign.
+
+        Answers `422`, listing what's missing, while the party or the Greek
+        details are incomplete.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: The contract to sign.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: uploadEntryAgreement
+      summary: Upload the signed contract
+      description: |-
+        Uploads the contract signed outside Invopop, as an alternative to
+        `POST /sign`. The request body is limited to 10 MB.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgreementUpload"
+      responses:
+        "204":
+          description: Signed contract stored.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/ilyda/entry/{silo_entry_id}/sign:
+    post:
+      operationId: signEntry
+      summary: Sign the contract online
+      description: |-
+        Signs the contract for the supplier's legal representative, the first
+        person on the party.
+
+        - **Drawn**: send the signature as a base64 PNG or JPEG in `image`.
+        - **Typed**: send no body. The representative's name is drawn in a
+          handwriting font.
+
+        Use this or `POST /agreement`, then call `POST /confirm`.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignatureSubmit"
+      responses:
+        "204":
+          description: Contract signed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/ilyda/entry/{silo_entry_id}/confirm:
+    post:
+      operationId: confirmEntry
+      summary: Send the registration for review
+      description: |-
+        Sends the registration to ILYDA for review. The terms must be accepted
+        and the contract signed, with `POST /sign` or `POST /agreement`.
+
+        In live workspaces the state is `reviewing` until ILYDA decides. In
+        sandbox it's `approved` straight away. The registration workflow's
+        **Wait for ILYDA approval** step continues once it's decided.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: Registration sent. Returns its state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfirmResponse"
+              examples:
+                reviewing:
+                  summary: Sent to ILYDA for review
+                  value:
+                    state: "reviewing"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/ilyda/entry/{silo_entry_id}/status:
+    get:
+      operationId: fetchEntryStatus
+      summary: Fetch the registration status
+      description: |-
+        Returns where the registration stands, without changing it: its
+        state, whether the terms are accepted, how the contract was signed,
+        and ILYDA's reason when it was rejected.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: The registration's status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+              examples:
+                signed:
+                  summary: Signed, not yet sent
+                  value:
+                    state: "pending"
+                    terms_accepted: true
+                    agreement_method: "drawn"
+                rejected:
+                  summary: Rejected by ILYDA
+                  value:
+                    state: "rejected"
+                    terms_accepted: true
+                    agreement_method: "certificate"
+                    key: "ilyda-data-incorrect"
+                    notes: "The tax office doesn't match the supplier's ΑΦΜ."
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+components:
+  parameters:
+    SiloEntryID:
+      name: silo_entry_id
+      in: path
+      required: true
+      description: ID of the supplier's `org.Party` silo entry being registered.
+      schema:
+        type: string
+        example: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+
+  schemas:
+    Details:
+      type: object
+      required: [business_activity, tax_office, taxis_authorized_on]
+      properties:
+        business_activity:
+          type: string
+          description: The supplier's business activity.
+          example: "Ξενοδοχειακές υπηρεσίες"
+        tax_office:
+          type: string
+          description: The supplier's tax office (ΔΟΥ).
+          example: "Αθηνών Α"
+        taxis_authorized_on:
+          type: string
+          description: Date the supplier authorized ILYDA in TAXIS, as `DD/MM/YYYY`.
+          example: "01/12/2026"
+        document_types:
+          type: array
+          description: |-
+            Document types the supplier issues:
+
+              - `b2b` - Invoices to private sector businesses.
+              - `b2g` - Invoices to public sector entities.
+              - `b2c` - Retail sales documents to individuals. Requires the ISP details.
+          items:
+            type: string
+            enum: ["b2b", "b2g", "b2c"]
+          example: ["b2b"]
+        isp_name:
+          type: string
+          description: Name of the backup internet service provider. Required with `b2c`.
+          example: "Nova"
+        isp_contract_number:
+          type: string
+          description: Number of the ISP contract. Required with `b2c`.
+          example: "NV-2026-004512"
+        isp_contract_date:
+          type: string
+          description: Date of the ISP contract, as `DD/MM/YYYY`. Required with `b2c`.
+          example: "15/10/2026"
+
+    AgreementUpload:
+      type: object
+      required: [method, data]
+      properties:
+        method:
+          type: string
+          description: |-
+            How the contract was signed:
+
+              - `certificate` - A PDF signed with a digital certificate.
+              - `uploaded` - A scan or photo of the contract signed by hand (PDF, PNG or JPEG).
+          enum: ["certificate", "uploaded"]
+        data:
+          type: string
+          format: byte
+          description: The signed file, base64 encoded.
+
+    SignatureSubmit:
+      type: object
+      properties:
+        image:
+          type: string
+          format: byte
+          description: |-
+            The drawn signature as a base64 PNG or JPEG. Omit to sign with
+            the representative's typed name.
+
+    ConfirmResponse:
+      type: object
+      required: [state]
+      properties:
+        state:
+          $ref: "#/components/schemas/State"
+        key:
+          type: string
+          description: Key of ILYDA's reason, when the registration was rejected.
+        notes:
+          type: string
+          description: ILYDA's notes, when the registration was rejected.
+
+    Status:
+      type: object
+      required: [state, terms_accepted]
+      properties:
+        state:
+          $ref: "#/components/schemas/State"
+        terms_accepted:
+          type: boolean
+          description: Whether the supplier accepted the terms and conditions.
+        agreement_method:
+          type: string
+          description: |-
+            How the contract was signed, missing until it is signed:
+
+              - `drawn` - Signed online with a drawn signature.
+              - `generated` - Signed online with the typed name.
+              - `certificate` - Uploaded, signed with a digital certificate.
+              - `uploaded` - Uploaded, signed by hand.
+          enum: ["drawn", "generated", "certificate", "uploaded"]
+        key:
+          type: string
+          description: Key of ILYDA's reason, when the registration was rejected.
+        notes:
+          type: string
+          description: ILYDA's notes, when the registration was rejected.
+
+    State:
+      type: string
+      description: |-
+        Where the registration stands:
+
+          - `pending` - Waiting for the supplier to complete their details and sign.
+          - `reviewing` - Sent to ILYDA, waiting for its decision.
+          - `approved` - ILYDA enabled the supplier.
+          - `rejected` - ILYDA asked for a correction.
+          - `canceled` - Expired or replaced. Run the registration workflow again.
+      enum: ["pending", "reviewing", "approved", "rejected", "canceled"]
+
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Human-readable description of the error.
+          example: "Enter the business activity. Enter the tax office (ΔΟΥ)."
+
+  responses:
+    BadRequest:
+      description: The request body can't be read, or a field has a value it doesn't accept.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: The ILYDA Greece app isn't connected in the workspace.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: The silo entry wasn't found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: |-
+        The registration workflow's register step hasn't run on the entry, or
+        the registration was already sent to ILYDA and its details can no
+        longer change.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnprocessableEntity:
+      description: |-
+        The party or the Greek details are missing something or have it in the
+        wrong format (the message names each problem), or the registration
+        can't take this request in its current state.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalServerError:
+      description: Unexpected error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  securitySchemes:
+    InvopopAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |-
+        Authenticate using a valid Invopop API key in the `Bearer` scheme.
+
+        Example: `Authorization: Bearer <token>`
