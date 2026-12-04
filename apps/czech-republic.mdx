@@ -1,0 +1,151 @@
+---
+title: "Czech Republic"
+description: "Record payments taken in person with the Czech EET 2.0 service."
+keywords: ['czech republic', 'czechia', 'eet', 'eet 2.0', 'evidence tržeb', 'pok', 'cz']
+mode: wide
+---
+
+import RecordSaleWorkflow from '/snippets/workflows/cz/eet-send.mdx';
+import RegisterWorkflow from '/snippets/workflows/cz/eet-register.mdx';
+import UnregisterWorkflow from '/snippets/workflows/cz/eet-unregister.mdx';
+import Supplier from '/snippets/parties/cz/supplier.mdx';
+import PaymentAccordion from '/snippets/payments/cz/accordion.mdx';
+import CzechRepublicResources from '/snippets/tables/czech-republic-resources.mdx';
+import FAQ from '/snippets/faqs/cz/composers/app-eet.mdx';
+
+<Tabs>
+	<Tab title="Description">
+		<Columns cols="2">
+			<div class="flex flex-col grow items-center justify-center">
+				<Card title="Register suppliers" icon="https://assets.invopop.com/flags/cz.svg"
+				  href="/guides/cz-eet-registration" horizontal>
+				  Supplier registration guide ›
+				</Card>
+				<Card title="Record sales" icon="https://assets.invopop.com/flags/cz.svg"
+				  href="/guides/cz-eet-sales" horizontal>
+				  Recording sales guide ›
+				</Card>
+			</div>
+
+				|           |                                                  |
+				|-----------|--------------------------------------------------|
+				| Developer | [Invopop](https://invopop.com)                   |
+				| Category  | Government                                       |
+				| Scope     | B2C, B2B                                         |
+				| Country   | [Czech Republic](/compliance/czech-republic)     |
+				| System    | EET 2.0 (Financial Administration)               |
+		</Columns>
+
+		EET 2.0 (*evidence tržeb*) is the Czech Republic's sales recording system, run by the [Financial Administration](https://eet.gov.cz) (*Finanční správa*). It is not e-invoicing. From 1 January 2027, a business records each payment it takes in person, such as cash or a card at the counter, by sending a signed message to the Financial Administration, which answers with a confirmation code, the POK.
+
+		This app records those payments for you. You send one GOBL payment for each payment taken in person. The app signs it with the merchant's own certificate, records it with EET, and stamps the POK on the payment. When the service doesn't answer, the app sends the sale again on its own, for about a week.
+
+		Each merchant gets its certificate from the Financial Administration and uploads it to Invopop through a registration link. In sandbox, no registration is needed: sales are recorded in the EET Playground with a shared test certificate.
+
+		#### Key features
+
+		* **Workflow automation:** Register suppliers and record sales as steps in your workflows.
+		* **One payment, one sale:** Send a GOBL payment with the [`cz-eet-v1` addon](https://docs.gobl.org/addons/cz-eet-v1) and the app builds, signs and sends the EET message.
+		* **POK on the payment:** The confirmation code is stamped on the payment's envelope as `eet-pok`.
+		* **Automatic resends:** A sale the service doesn't confirm is sent again on its own, first after 10 minutes and then less often, for about a week.
+		* **Safe reruns:** A payment that already has a POK is never sent again, and a resend never goes out for a payment changed after it was first sent.
+		* **Registration link:** The merchant uploads its certificate through a link, which checks that CA EET issued the certificate to the merchant and that it is valid today before it is kept.
+		* **Refunds, prepaid credit and delegation:** Refunds, exchanges, prepaid credit loads and draws, and sales recorded for another business are all supported.
+
+		Check out the guides below to get started:
+		- [Supplier registration](/guides/cz-eet-registration) · [Recording sales](/guides/cz-eet-sales)
+
+	## FAQ
+
+	<FAQ />
+
+	More answers in our [Czech Republic FAQ](/faq/czech-republic) section
+
+	</Tab>
+
+	<Tab title="Limitations">
+
+		| Capability | Status | Notes |
+		|---|---|---|
+		| Sales recording | <Badge color="green">Available</Badge> | Payments of type `receipt` with the `cz-eet-v1` addon. Invoices are not recorded |
+		| Resends | <Badge color="green">Available</Badge> | Automatic, for about a week; see [when the service doesn't answer](/guides/cz-eet-sales#when-the-service-doesnt-answer) |
+		| Supplier registration | <Badge color="green">Available</Badge> | The merchant uploads its CA EET certificate through a link |
+		| Certificate renewal | <Badge color="yellow">Not available</Badge> | Run the register workflow again for a new link before the old certificate expires; see [renewing a certificate](/guides/cz-eet-registration#renewing-a-certificate) |
+		| Revocation check of the service's signature | <Badge color="yellow">Not available</Badge> | The certificate that signs the service's answers is not checked against I.CA's revocation lists |
+		| Receipts | <Badge color="yellow">Not available</Badge> | EET has no receipt duty, and the app doesn't produce receipts |
+
+	</Tab>
+
+	<Tab title="Actions">
+		The following workflow actions will be available once you install and enable this app:
+
+		Sales
+		<Card title="Record sale in EET" icon="https://assets.invopop.com/flags/cz.svg" horizontal>
+		 Record a signed GOBL payment with EET and stamp the POK on it. Sends the sale again on its own when the service doesn't confirm it.
+		</Card>
+
+		Registration
+		<Card title="Register supplier in EET" icon="https://assets.invopop.com/flags/cz.svg" horizontal>
+		 Publish a registration link on the party's entry, through which the merchant uploads its CA EET certificate. The link works for seven days.
+		</Card>
+
+		<Card title="Wait for the EET certificate" icon="https://assets.invopop.com/flags/cz.svg" horizontal>
+		 Wait until a certificate valid today is kept for the party, uploaded through the registration link.
+		</Card>
+
+		<Card title="Unregister supplier from EET" icon="https://assets.invopop.com/flags/cz.svg" horizontal>
+		 Remove the registration link and delete the certificate kept for the party.
+		</Card>
+	</Tab>
+
+	<Tab title="Workflows">
+
+		Payment workflows
+		<AccordionGroup>
+			<Accordion title="EET record sale">
+				<RecordSaleWorkflow />
+				[Add to my workspace →](https://console.invopop.com/redirect/workflows/new?template=cz-eet-send)
+			</Accordion>
+		</AccordionGroup>
+
+		Party workflows
+		<AccordionGroup>
+			<Accordion title="EET register supplier">
+				<RegisterWorkflow />
+				[Add to my workspace →](https://console.invopop.com/redirect/workflows/new?template=cz-eet-register)
+			</Accordion>
+			<Accordion title="EET unregister supplier">
+				<UnregisterWorkflow />
+				[Add to my workspace →](https://console.invopop.com/redirect/workflows/new?template=cz-eet-unregister)
+			</Accordion>
+		</AccordionGroup>
+
+	</Tab>
+
+	<Tab title="Documents">
+		<AccordionGroup>
+			<Accordion title="Czech Republic supplier">
+				A Czech business with its tax ID. The merchant's CA EET certificate is issued to the same tax ID.
+				<Supplier />
+			</Accordion>
+		</AccordionGroup>
+
+		<PaymentAccordion />
+
+		Copy and paste these documents into the [GOBL builder](https://build.gobl.org) in order to preview and verify them.
+	</Tab>
+
+</Tabs>
+
+---
+
+<CzechRepublicResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about the Czech Republic app →
+</Card>
