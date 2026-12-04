@@ -26,7 +26,8 @@ paths:
       description: |-
         Saves the Greek details the ILYDA contract needs and that aren't part
         of the supplier's party, as the signing page's form does. Each call
-        replaces the details saved before.
+        replaces the details saved before. The tax office (ΔΟΥ) isn't one of
+        them: it goes on the party, as the `office` of its `registration`.
 
         Details with problems are refused with `422`, naming each problem,
         and nothing is saved. While the registration is pending, the open
@@ -49,19 +50,17 @@ paths:
                 summary: B2B and B2G only
                 value:
                   business_activity: "Ξενοδοχειακές υπηρεσίες"
-                  tax_office: "Αθηνών Α"
-                  taxis_authorized_on: "01/12/2026"
+                  taxis_authorized_on: "2026-12-01"
                   document_types: ["b2b", "b2g"]
               b2c:
                 summary: With B2C, which needs the ISP details
                 value:
                   business_activity: "Λιανικό εμπόριο τροφίμων"
-                  tax_office: "Θεσσαλονίκης Α"
-                  taxis_authorized_on: "01/12/2026"
+                  taxis_authorized_on: "2026-12-01"
                   document_types: ["b2b", "b2c"]
                   isp_name: "Nova"
                   isp_contract_number: "NV-2026-004512"
-                  isp_contract_date: "15/10/2026"
+                  isp_contract_date: "2026-10-15"
       responses:
         "204":
           description: Details saved.
@@ -302,7 +301,7 @@ paths:
                     state: "rejected"
                     terms_accepted: true
                     agreement_method: "certificate"
-                    key: "ilyda-data-incorrect"
+                    key: "review-other"
                     notes: "The tax office doesn't match the supplier's ΑΦΜ."
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -329,20 +328,17 @@ components:
   schemas:
     Details:
       type: object
-      required: [business_activity, tax_office, taxis_authorized_on]
+      required: [business_activity, taxis_authorized_on]
       properties:
         business_activity:
           type: string
           description: The supplier's business activity.
           example: "Ξενοδοχειακές υπηρεσίες"
-        tax_office:
-          type: string
-          description: The supplier's tax office (ΔΟΥ).
-          example: "Αθηνών Α"
         taxis_authorized_on:
           type: string
-          description: Date the supplier authorized ILYDA in TAXIS, as `DD/MM/YYYY`.
-          example: "01/12/2026"
+          format: date
+          description: Date the supplier authorized ILYDA in TAXIS, as `YYYY-MM-DD`.
+          example: "2026-12-01"
         document_types:
           type: array
           description: |-
@@ -365,8 +361,9 @@ components:
           example: "NV-2026-004512"
         isp_contract_date:
           type: string
-          description: Date of the ISP contract, as `DD/MM/YYYY`. Required with `b2c`.
-          example: "15/10/2026"
+          format: date
+          description: Date of the ISP contract, as `YYYY-MM-DD`. Required with `b2c`.
+          example: "2026-10-15"
 
     AgreementUpload:
       type: object
@@ -453,7 +450,7 @@ components:
         message:
           type: string
           description: Human-readable description of the error.
-          example: "Enter the business activity. Enter the tax office (ΔΟΥ)."
+          example: "Enter the business activity. The TAXIS authorization date must be YYYY-MM-DD."
 
   responses:
     BadRequest:
