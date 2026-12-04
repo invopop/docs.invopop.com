@@ -1,0 +1,75 @@
+---
+title: "Stripe in France"
+sidebarTitle: "France"
+icon: "https://assets.invopop.com/flags/fr.svg"
+description: "Route Stripe invoices through France's e-invoicing and e-reporting flows"
+---
+
+import FranceExample from '/snippets/workflows/stripe/stripe-france.mdx'
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+import { stripeFranceWorkflow } from '/snippets/workflows/stripe/stripe-france.mdx';
+
+France routes each invoice on whether the customer is registered in the PPF directory, the Annuaire.
+
+- Registered customers take the [e-invoicing flow](/guides/fr-pa-invoicing#sending). Invopop records a Peppol France CIUS document and forwards it to the PPF.
+- Other customers take the [e-reporting flow](/guides/fr-pa-reporting). Invopop records the invoice for reporting, then sends it over Peppol if the customer has an inbox.
+
+This guide assumes you have connected the Stripe app and completed the general setup. See the [Stripe overview](/guides/stripe) first if you haven't.
+
+**Required apps:** [France](/apps/france), [Peppol](/apps/peppol), [OASIS UBL](/apps/oasis-ubl)
+
+<Info>
+  Before processing any invoices, register your supplier in the Annuaire through Invopop. See the [registration guide](/guides/fr-pa-registration).
+</Info>
+
+## Workflow
+
+The workflow imports the Stripe invoice and adds the billing mode and VAT exemption codes France requires. The **Lookup in Directory** step then picks the flow.
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={stripeFranceWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    There is no one-click template for this workflow yet. Copy and paste it into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+    <FranceExample />
+  </Tab>
+</Tabs>
+
+Reading the statuses France returns is covered in the [status guide](/guides/fr-pa-status). The wider flow is in the [Plateforme Agréée guide](/guides/fr-pa).
+
+## Bank details
+
+The **Add bank details** step has empty `iban` and `bic` fields. Fill them with your own bank account before going live, or remove the step.
+
+- **When the step runs:** on invoices with payment due dates, when the payment instructions are empty or use the `credit-transfer` key.
+- **What it writes:** a SEPA credit transfer with your IBAN and BIC in `payment.instructions.credit_transfer`.
+- **Where to set the values:** open the workflow in the console, select the **Add bank details** step and replace the two empty strings. In the code view they are in `config.data.doc.payment.instructions.credit_transfer`.
+
+```json
+"credit_transfer": [
+  {
+    "iban": "FR7630006000011234567890189",
+    "bic": "AGRIFRPP"
+  }
+]
+```
+
+Remove the step if your invoices don't need bank transfer instructions.
+
+## FAQ
+
+Plateforme Agréée and French e-invoicing questions are in the [France FAQ](/faq/france).
+Questions about the Stripe app are in the [Stripe guide FAQ](/guides/stripe#faq).
+
+---
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about your Stripe integration →
+</Card>
