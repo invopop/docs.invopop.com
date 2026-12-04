@@ -6,15 +6,10 @@ description: "Send Peppol e-invoices from Stripe to Belgian customers"
 ---
 
 import PeppolExample from '/snippets/workflows/stripe/peppol.mdx'
-import FAQ from '/snippets/faqs/be/composers/guide-peppol-invoicing.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 import { stripePeppolWorkflow } from '/snippets/workflows/stripe/peppol.mdx';
 
-Belgium uses the Peppol network for B2B e-invoicing, mandatory since January 2026. The format is Peppol BIS Billing UBL. This workflow sends each finalized Stripe invoice over Peppol. It looks up the Peppol participant IDs of both parties at run time. It also reshapes the parts of a Stripe invoice that Peppol validation rejects:
-
-- Negative line items become discounts.
-- A missing purchase order code becomes `NA`.
-- Card payment instructions get payment terms.
+Belgium uses the Peppol network for B2B e-invoicing, mandatory since January 2026. The format is Peppol BIS Billing UBL. This workflow sends each finalized Stripe invoice over Peppol. Its modify steps reshape the parts of a Stripe invoice that Peppol validation rejects.
 
 This guide assumes you have connected the Stripe app and completed the general setup. See the [Stripe overview](/guides/stripe) first if you haven't.
 
@@ -51,23 +46,18 @@ Every Peppol invoice carries a participant ID for the supplier and one for the c
 | Supplier | Derived from your default tax ID for invoices | The same tax ID you registered on Peppol through Invopop |
 | Customer | Derived from the customer's tax ID | The customer's tax ID, such as their Belgian VAT number |
 
-In Belgium the participant ID uses the `0208` scheme and the company number, which the VAT number contains. For example, the VAT number `BE0123456789` gives `0208:0123456789`. A party registered on Peppol under another scheme only, such as `9925`, is not found.
+The lookup derives each ID with the country's default scheme only. For a Belgian VAT number that is `0208`: `BE0123456789` gives `0208:0123456789`. A party registered under another scheme only is not found. The schemes are explained in the [Belgium FAQ](/faq/belgium).
 
-If the ID is not registered, the step fails with `party not found in peppol network` and the job goes to error handling. Check that the tax ID in Stripe is correct and that the party is registered on Peppol under the `0208` scheme.
-
-<Note>
-  Stripe metadata can't set a Peppol ID. The `gobl-customer-` prefix only sets extensions. See [Extensions from metadata](/guides/stripe#extensions-from-metadata).
-</Note>
+If the ID is not registered, the step fails with `party not found in peppol network` and the job goes to error handling. Check that the tax ID in Stripe is correct and that the party is registered on Peppol under the default scheme.
 
 ## Other Peppol countries
 
-The same workflow works for suppliers and customers in other Peppol countries. The lookup derives each participant ID from the tax ID with the country's usual scheme: for example `9944` for a Dutch VAT number or `0192` for a Norwegian organisation number. The party must be registered on Peppol under that scheme.
+The same workflow works for suppliers and customers in other Peppol countries. The lookup uses each country's default scheme, as in Belgium.
 
 ## FAQ
 
-<FAQ />
-
-More available in our [Belgium FAQ](/faq/belgium) section
+Peppol and Belgian e-invoicing questions are in the [Belgium FAQ](/faq/belgium).
+Questions about the Stripe app are in the [Stripe guide FAQ](/guides/stripe#faq).
 
 ---
 

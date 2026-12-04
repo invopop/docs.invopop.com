@@ -80,6 +80,8 @@ Pick the template for your country in [Country workflows](#country-workflows). S
 <Step title="Show your tax ID on invoices">
 By default, Stripe does not display your tax ID on invoices. To enable it, go to Settings > Billing > Invoices. In the `Invoice Tax Information` section, enter your tax ID, set it as the default, and click **Save**.
 
+Stripe only attaches your tax ID when it is the default. Without it, country steps fail with errors such as `supplier SIREN is required for B2B local invoices`.
+
 <Frame caption="Show your tax ID on invoices">
   <img src="/assets/guides/stripe-tax-id.png" alt="stripe tax id" />
 </Frame>
@@ -104,17 +106,14 @@ Invopop builds each e-invoice from the data in your Stripe account, customer and
 
 - **Your account:** a public business name and a support address in your [public business information](https://dashboard.stripe.com/settings/public). The support address is the one that goes on the invoice, not your legal address.
 - **Your tax ID:** a default tax ID for invoices, as in the [Show your tax ID on invoices](#setup) setup step.
-- **Each B2B customer:** a name, an address with a country, and a tax ID. An invoice for a customer without a tax ID is tagged `simplified`.
+- **Each B2B customer:** a name, an address with a country, and a tax ID.
 - **Peppol customers:** a tax ID the lookup can turn into a Peppol participant ID. See [Stripe in Belgium](/guides/stripe-belgium#peppol-participant-ids).
 
 [Field mapping and metadata](#field-mapping-and-metadata) lists every Stripe field Invopop reads.
 
 ## Country workflows
 
-Each country needs its own steps between the Stripe import and the send. Two things are worth knowing before you pick one:
-
-- **Your tax ID must reach the invoice.** Stripe only attaches your account tax ID when you set it as the default. See [Show your tax ID on invoices](#setup). Without it, country steps fail with errors such as `supplier SIREN is required for B2B local invoices`.
-- **The regime comes from the supplier's tax ID country.** A workflow step for one country rejects invoices from another. See the [FAQ](#faq) on unexpected tax regime errors.
+Each country needs its own steps between the Stripe import and the send. The regime comes from the supplier's tax ID country, so a workflow step for one country rejects invoices from another. See the [FAQ](#faq) on unexpected tax regime errors.
 
 ### Basic PDF workflow
 
@@ -136,7 +135,7 @@ This workflow syncs with Stripe, signs the invoice and generates a PDF. Use it a
 
 ### Country guides
 
-Each country guide has the workflow template, the values to set and a FAQ.
+Each country guide has the workflow template and the values to set.
 
 <CardGroup cols={2}>
   <Card title="Belgium" icon="https://assets.invopop.com/flags/be.svg" href="/guides/stripe-belgium">
@@ -251,7 +250,7 @@ The Stripe app converts each Stripe invoice or credit note into a GOBL invoice. 
 | Invoice `effective_at` | `operation_date` | Converted to the regime's timezone. |
 | Invoice `currency` | `currency` | Exchange rates are added for the regime's currency. |
 | Business name in [public details](https://dashboard.stripe.com/settings/public), else the invoice `account_name` | `supplier.name` | |
-| Support address in [public details](https://dashboard.stripe.com/settings/public) | `supplier.addresses` | The support address, not the legal address. |
+| Support address in [public details](https://dashboard.stripe.com/settings/public) | `supplier.addresses` | |
 | Support email and phone in [public details](https://dashboard.stripe.com/settings/public) | `supplier.emails`, `supplier.telephones` | |
 | First default tax ID in [invoice settings](https://dashboard.stripe.com/settings/billing/invoices/general) | `supplier.tax_id` | Only the first default tax ID is read. `de_stn` and `us_ein` go to `supplier.identities`. |
 | Customer `name`, `email`, `phone` | `customer.name`, `customer.emails`, `customer.telephones` | |
@@ -273,8 +272,6 @@ The Stripe app converts each Stripe invoice or credit note into a GOBL invoice. 
 | Payment method type of the charge | `payment.instructions` | For example `card`, `sepa_debit` or `customer_balance`. |
 | Invoice `description` and `footer`, credit note `memo` | `notes` | |
 | The credit note's invoice and the credit note `reason` | `preceding` | Holds the invoice number, its created date and the reason. |
-
-Peppol inboxes are not mapped from Stripe. The supplier and customer participant IDs come from the workflow's lookup steps. See [Stripe in Belgium](/guides/stripe-belgium#peppol-participant-ids).
 
 ### Extensions from metadata
 
