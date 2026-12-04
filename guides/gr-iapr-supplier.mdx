@@ -14,7 +14,7 @@ import RegisterWorkflow, { grIaprRegisterWorkflow } from '/snippets/workflows/gr
 
 The myDATA (My Digital Accounting and Tax Application) platform is Greece's standardized electronic invoicing and bookkeeping system, managed by the Independent Authority for Public Revenue (IAPR). Invopop has partnered with [ILYDA](https://ilyda.gr), an IAPR-certified e-invoicing provider, to issue invoices in Greece. Each supplier must be registered with ILYDA once before Invopop can issue invoices on their behalf.
 
-Registration is self-service. You upload the supplier's party and run a registration workflow on it, which publishes a signing link. The supplier's legal representative opens the link, completes the company's details, accepts the terms, and signs the service provision contract with ILYDA. ILYDA then reviews the signed contract and enables the supplier, and the workflow completes. Platforms that want to keep the supplier inside their own interface can do every one of those steps through the [API](#register-through-the-api) instead of the link.
+Registration is self-service. You upload the supplier's party and run a registration workflow on it, which publishes a signing link. The supplier's legal representative opens the link, completes the company's details, accepts the terms, and signs the service provision contract with ILYDA. ILYDA then reviews the signed contract and enables the supplier, and the workflow completes. Platforms that want to keep the supplier inside their own interface can use the [API](#register-through-the-api) instead of the link.
 
 In this guide you'll learn how to register a supplier using the [ILYDA Greece app](/apps/ilyda-greece). Once a supplier is registered, continue with the companion guide: [Greece: Issuing invoices](/guides/gr-iapr).
 
@@ -32,23 +32,6 @@ Greek regulation does not allow two myDATA providers to operate simultaneously f
 All communication with ILYDA must go through Invopop. Neither you nor the supplier should contact ILYDA directly at any point during or after the onboarding process. Direct contact can lead to confusion, billing issues, and delays. Always send any questions, documents, or requests to [support@invopop.com](mailto:support@invopop.com).
 </Warning>
 
-### How it works
-
-<Steps>
-  <Step title="The supplier authorizes ILYDA in TAXIS">
-    The supplier gives ILYDA permission to issue invoices on their behalf, in their myTaxisnet account. This is the only step that happens outside Invopop.
-  </Step>
-  <Step title="You upload the supplier and run the workflow">
-    The **Register supplier with ILYDA** step checks the supplier has a Greek tax ID, opens the registration, and publishes a signing link on the party's entry.
-  </Step>
-  <Step title="The supplier completes their details and signs">
-    The supplier's legal representative opens the link, completes the Greek details, accepts the terms, signs the contract and sends it. Through the API, your platform does the same on their behalf.
-  </Step>
-  <Step title="ILYDA enables the supplier">
-    ILYDA receives the signed contract by email, checks it and presses **Enable supplier**. The **Wait for ILYDA approval** step completes, and the workflow sets the party's state to `registered`.
-  </Step>
-</Steps>
-
 ## Prerequisites
 
 To register a supplier in Greece, you need:
@@ -60,10 +43,7 @@ To register a supplier in Greece, you need:
 
 ## Supplier details
 
-The registration takes its data from two places:
-
-- **The supplier's party**, a GOBL `org/party` you upload to the silo: the company name, tax ID, address, contact details, and legal representative.
-- **The Greek details**, which aren't part of the party. ILYDA keeps them with the registration. The supplier enters them on the signing page, or your platform sends them with [`PUT /details`](/api-ref/apps/ilyda/details-save).
+The registration takes its data from the supplier's party, a GOBL `org/party` you upload to the silo, and from a few Greek details that aren't part of the party.
 
 ### Party
 
@@ -76,30 +56,21 @@ The registration takes its data from two places:
   <Supplier />
 </Accordion>
 
-| Detail | Where it goes on the party | Required |
-|---|---|---|
-| Company name | `name` | Yes |
-| VAT number (ΑΦΜ) | `tax_id.code`, with `tax_id.country` set to `EL` | Yes, 9 digits. The supplier can't change it on the signing page. |
-| Street and number | `addresses[0].street` and `addresses[0].num` | Yes |
-| Town or city | `addresses[0].locality` | Yes |
-| Postal code | `addresses[0].code` | 5 digits when given |
-| Telephone | `telephones[0].num` | Yes |
-| Email | `emails[0].addr` | Yes |
-| Legal representative | `people[0].name.given` and `people[0].name.surname` | Yes |
-
-The supplier can complete or correct all of these except the tax ID on the signing page, and their corrections are saved to the party.
+The name, street, number, locality, telephone, email and legal representative are all required for the contract. Only the tax ID has to be there when you upload the party: the supplier can complete or correct everything else on the signing page, and their changes are saved to the party.
 
 ### Greek details
 
-| Detail | Signing page | API field | Required |
-|---|---|---|---|
-| Business activity | **Business activity** | `business_activity` | Yes |
-| Tax office (ΔΟΥ) | **Tax office (ΔΟΥ)** | `tax_office` | Yes |
-| Date of TAXIS authorization | **Date of TAXIS authorization** | `taxis_authorized_on` | Yes, `DD/MM/YYYY` |
-| Document types | **Document types** | `document_types` | Any of `b2b`, `b2g`, `b2c` |
-| ISP name | **ISP name** | `isp_name` | Only with B2C |
-| ISP contract number | **ISP contract number** | `isp_contract_number` | Only with B2C |
-| ISP contract date | **ISP contract date** | `isp_contract_date` | Only with B2C, `DD/MM/YYYY` |
+The supplier enters these on the signing page, or your platform sends them with [`PUT /details`](/api-ref/apps/ilyda/details-save).
+
+| Detail | API field | Required |
+|---|---|---|
+| Business activity | `business_activity` | Yes |
+| Tax office (ΔΟΥ) | `tax_office` | Yes |
+| Date of TAXIS authorization | `taxis_authorized_on` | Yes, `DD/MM/YYYY` |
+| Document types | `document_types` | Any of `b2b`, `b2g`, `b2c` |
+| ISP name | `isp_name` | Only with B2C |
+| ISP contract number | `isp_contract_number` | Only with B2C |
+| ISP contract date | `isp_contract_date` | Only with B2C, `DD/MM/YYYY` |
 
 The document types are:
 
@@ -108,10 +79,6 @@ The document types are:
 - **B2C**: documents issued for individual retail sales.
 
 Greek regulation requires suppliers that issue B2C retail documents to have a backup internet service provider (ISP), to ensure uninterrupted connectivity with the e-invoicing platform. When the supplier chooses B2C, the three ISP details become required and the contract includes an ISP section.
-
-<Note>
-Console users can't fill in the Greek details themselves: the supplier enters them on the signing page. Through the API, your platform can send them with [`PUT /details`](/api-ref/apps/ilyda/details-save), and the signing page then shows them filled in.
-</Note>
 
 ## Setup
 
@@ -208,7 +175,7 @@ The register step publishes the signing link as the `link_url` of the `approval-
 {
   "src": "ilyda",
   "key": "approval-link",
-  "link_url": "https://ilyda.invopop.com/register/OWNER_ID/SILO_ENTRY_ID?expires=...&signature=...",
+  "link_url": "https://ilyda.invopop.com/register/OWNER_ID/SILO_ENTRY_ID?exp=...&sig=...",
   "link_scope": "public"
 }
 ```
@@ -216,15 +183,18 @@ The register step publishes the signing link as the `link_url` of the `approval-
 
 Send the link to the supplier's legal representative, or embed it in an `iframe` to keep them within your platform. The link expires after 32 days. If it expires, or the supplier needs a new one, run the registration workflow on the party again to publish a fresh link.
 
-To skip the link and register the supplier from your own interface, see [Register through the API](#register-through-the-api).
-
 </Step>
 
 <Step title="Supplier completes the registration">
 
-The supplier follows the [signing page](#signing-page): they complete their details, accept the terms, sign the contract, and send it. Their side is done once the page shows **Sent to ILYDA**.
+The link opens a short wizard, in English. The legal representative can leave and come back to the same link: it takes them to the first step they haven't finished.
 
-In sandbox, the registration is approved at this point and the workflow completes straight away.
+1. **Details**: check the details filled in from the party, complete anything missing, and pick the document types.
+2. **Terms and conditions**: read and accept the terms on behalf of the company.
+3. **Sign**: sign the contract online, with a drawn signature or their typed name, or download it, sign it with a digital certificate, and upload the signed PDF.
+4. **Check and send**: review the signed contract and send the registration. The page then shows **Sent to ILYDA**.
+
+If the supplier changes their details after accepting the terms or signing, they accept and sign again, so the contract always matches the details. Once the registration is sent, the details can't change until ILYDA has decided.
 
 </Step>
 
@@ -242,186 +212,30 @@ If ILYDA asks for a correction, the step fails with their reason, and the suppli
 
 At this point, you're ready to start sending invoices on behalf of the supplier. Don't send invoices for a supplier until its wait step has completed OK. Head over to the [myDATA issuing invoices guide](/guides/gr-iapr) to continue.
 
-## Signing page
-
-The signing link opens a short wizard, in English, that walks the supplier's legal representative through each step. They can leave and come back to the same link: it moves them forward to the first step they haven't finished.
-
-<Steps>
-  <Step title="Check and complete your details">
-    The form is filled in from the party and from any Greek details already sent. The supplier checks every field, completes anything missing, picks their document types, and adds the ISP details if they chose B2C. The tax code is shown but can't be edited. On save, the form lists anything still missing or in the wrong format.
-  </Step>
-  <Step title="Terms and conditions">
-    The supplier reads the terms and ticks **I accept the terms and conditions on behalf of the company**.
-  </Step>
-  <Step title="Choose how to sign">
-    The supplier picks one of two options:
-    - **Sign online**: the contract is shown on screen, and the supplier draws their signature, or signs with their typed name.
-    - **Upload the signed agreement**: the supplier downloads the contract, signs it with a digital certificate, and uploads the signed PDF.
-  </Step>
-  <Step title="Check and send">
-    The supplier sees the signed contract and a summary of their details, then sends the registration. In live, it goes to ILYDA for review and the page shows **Sent to ILYDA**. In sandbox, it's approved straight away.
-  </Step>
-</Steps>
-
-<Note>
-If the supplier changes their details after accepting the terms or signing, they accept and sign again, so the contract ILYDA receives always matches the details. Once the registration has been sent to ILYDA, the details can't change until ILYDA has decided.
-</Note>
-
 ## Register through the API
 
-Platforms that want to run the whole registration in their own interface can do every step of the signing page through the API, so the supplier never needs the link. Upload the party and run the workflow as in [Register a supplier](#register-a-supplier) first: until the register step has run on the entry, every endpoint below answers `409`.
-
-The endpoints live under `https://api.invopop.com/apps/ilyda/entry/{silo_entry_id}/` and use your API key, like the rest of the Invopop API:
-
-| Endpoint | Purpose |
-|---|---|
-| [`PUT /details`](/api-ref/apps/ilyda/details-save) | Saves the supplier's Greek details. |
-| [`GET /terms`](/api-ref/apps/ilyda/terms-fetch) | Returns the terms and conditions as Markdown. |
-| [`POST /terms`](/api-ref/apps/ilyda/terms-accept) | Records that the supplier accepted the terms. |
-| [`GET /agreement`](/api-ref/apps/ilyda/agreement-fetch) | Generates the contract as a PDF, filled from the party and the Greek details. |
-| [`POST /sign`](/api-ref/apps/ilyda/sign) | Signs the contract online, with a drawn signature or the typed name. |
-| [`POST /agreement`](/api-ref/apps/ilyda/agreement-upload) | Uploads a contract signed outside Invopop. |
-| [`POST /confirm`](/api-ref/apps/ilyda/confirm) | Sends the registration for review. |
-| [`GET /status`](/api-ref/apps/ilyda/status) | Returns where the registration stands. |
-
-The examples below use these variables:
-
-```bash
-export INVOPOP_TOKEN="your API key"
-export ILYDA="https://api.invopop.com/apps/ilyda/entry/SILO_ENTRY_ID"
-```
+Platforms that want to run the registration in their own interface can do every step of the signing page through the API (all endpoints under `/apps/ilyda/entry/{silo_entry_id}/`), so the supplier never needs the link. Upload the party and run the workflow first: the endpoints answer `409` until the register step has run on the entry.
 
 <Steps>
-
-<Step title="Send the Greek details">
-
-```bash
-curl -X PUT $ILYDA/details \
-  -H "Authorization: Bearer $INVOPOP_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "business_activity": "Ξενοδοχειακές υπηρεσίες",
-    "tax_office": "Αθηνών Α",
-    "taxis_authorized_on": "01/12/2026",
-    "document_types": ["b2b"]
-  }'
-```
-
-A successful save returns `204 No Content`. With `b2c`, also send `isp_name`, `isp_contract_number` and `isp_contract_date`. Missing or badly formatted details return `422`, naming each problem, and nothing is saved.
-
-</Step>
-
-<Step title="Show and accept the terms">
-
-Fetch the terms, show them to the supplier, and record their acceptance:
-
-```bash
-curl $ILYDA/terms -H "Authorization: Bearer $INVOPOP_TOKEN"
-
-curl -X POST $ILYDA/terms -H "Authorization: Bearer $INVOPOP_TOKEN"
-```
-
-`POST /terms` returns `204 No Content`.
-
-</Step>
-
-<Step title="Show the contract">
-
-Show the supplier's legal representative the contract they will sign:
-
-```bash
-curl $ILYDA/agreement -H "Authorization: Bearer $INVOPOP_TOKEN" -o ilyda-agreement.pdf
-```
-
-If the party or the Greek details are incomplete, this returns `422`, listing what's missing.
-
-</Step>
-
-<Step title="Sign the contract">
-
-<Tabs>
-  <Tab title="Sign online">
-    Send the representative's drawn signature as a base64 PNG or JPEG in `image`:
-
-    ```bash
-    curl -X POST $ILYDA/sign \
-      -H "Authorization: Bearer $INVOPOP_TOKEN" \
-      -H "Content-Type: application/json" \
-      -d "{\"image\": \"$(base64 -w0 signature.png)\"}"
-    ```
-
-    To sign with the representative's typed name instead, send the request without a body. Both return `204 No Content`.
-  </Tab>
-  <Tab title="Upload a signed file">
-    Have the representative sign the downloaded contract, then send it as base64 in `data`, with the signing `method`:
-
-    - `certificate`: a PDF signed with a digital certificate.
-    - `uploaded`: a scan or photo of the contract signed by hand (PDF, PNG or JPEG).
-
-    ```bash
-    curl -X POST $ILYDA/agreement \
-      -H "Authorization: Bearer $INVOPOP_TOKEN" \
-      -H "Content-Type: application/json" \
-      -d "{\"method\": \"certificate\", \"data\": \"$(base64 -w0 signed.pdf)\"}"
-    ```
-
-    A successful upload returns `204 No Content`. The request body is limited to 10 MB.
-  </Tab>
-</Tabs>
-
-</Step>
-
-<Step title="Send the registration for review">
-
-```bash
-curl -X POST $ILYDA/confirm -H "Authorization: Bearer $INVOPOP_TOKEN"
-```
-
-```json Response
-{
-  "state": "reviewing"
-}
-```
-
-In live, `state` is `reviewing` while ILYDA checks the contract. In sandbox, it's `approved` straight away. The **Wait for ILYDA approval** step behaves the same as with the signing link: it completes when ILYDA enables the supplier.
-
-</Step>
-
+  <Step title="Send the Greek details">
+    [`PUT /details`](/api-ref/apps/ilyda/details-save) saves the [Greek details](#greek-details). It answers `422`, naming each problem, when something is missing or badly formatted.
+  </Step>
+  <Step title="Show and accept the terms">
+    [`GET /terms`](/api-ref/apps/ilyda/terms-fetch) returns the terms as Markdown, for you to show the representative. [`POST /terms`](/api-ref/apps/ilyda/terms-accept) records their acceptance.
+  </Step>
+  <Step title="Sign the contract">
+    [`GET /agreement`](/api-ref/apps/ilyda/agreement-fetch) returns the contract as a PDF. [`POST /sign`](/api-ref/apps/ilyda/sign) signs it online, with a drawn signature or the representative's typed name. To use a contract signed outside Invopop instead, upload it with [`POST /agreement`](/api-ref/apps/ilyda/agreement-upload).
+  </Step>
+  <Step title="Send for review">
+    [`POST /confirm`](/api-ref/apps/ilyda/confirm) sends the registration to ILYDA and returns its `state`: `reviewing` in live, `approved` in sandbox.
+  </Step>
 </Steps>
 
-### Read the status
-
-`GET /status` returns where the registration stands, at any point after the register step:
-
-```bash
-curl $ILYDA/status -H "Authorization: Bearer $INVOPOP_TOKEN"
-```
-
-```json Response
-{
-  "state": "pending",
-  "terms_accepted": true,
-  "agreement_method": "generated"
-}
-```
-
-`state` is one of the states in [Tracking a registration](#tracking-a-registration). `agreement_method` is `drawn`, `generated`, `certificate` or `uploaded` once the contract is signed, and missing until then. A rejected registration also carries the rejection's `key` and `notes`.
-
-### Errors
-
-Errors are returned as JSON with a `message`:
-
-| Status | Meaning |
-|---|---|
-| `400` | The request body can't be read, `method` isn't `certificate` or `uploaded`, or `data` is empty. |
-| `403` | The ILYDA Greece app isn't connected in the workspace. |
-| `404` | The silo entry wasn't found. |
-| `409` | The register step hasn't run on this entry, or the registration was already sent to ILYDA and its details can no longer change. |
-| `422` | The party or the Greek details are missing something or have it in the wrong format (the message names each problem), or the registration can't take this request in its current state. |
+[`GET /status`](/api-ref/apps/ilyda/status) returns the registration's state at any point, with ILYDA's reason if it was rejected.
 
 ## Tracking a registration
 
-The **Wait for ILYDA approval** step reports where the registration stands. The signing page and [`GET /status`](#read-the-status) show the same state.
+The **Wait for ILYDA approval** step reports where the registration stands. The signing page and [`GET /status`](/api-ref/apps/ilyda/status) show the same state.
 
 | `state` | What the wait step does | What to do |
 |---|---|---|
@@ -434,8 +248,6 @@ The **Wait for ILYDA approval** step reports where the registration stands. The 
 ## Corrections and re-registration
 
 - **ILYDA asks for a correction.** The workflow fails with ILYDA's reason. When the supplier opens the same link, they see the reason and click **Sign again**: the form opens, they fix their details, sign again and send. Run the workflow again on the party so a new wait step picks the registration up.
-- **The supplier's details change before they send the registration.** Saving new details on the signing page or with `PUT /details` updates the open registration. Anything already accepted or signed has to be done again, so the contract always matches the details.
-- **The party is edited in the Console before the registration is sent.** The registration is replaced by a new one for the current details the next time it's used. The old one shows as `canceled`.
 - **The link expired, or the registration was canceled.** Run the workflow again on the same party. The register step opens a new registration and publishes a new link.
 - **Removing a supplier.** There is no unregister workflow. The supplier revokes ILYDA's authorization in myTaxisnet, and you notify [support@invopop.com](mailto:support@invopop.com) to complete the offboarding with ILYDA.
 
