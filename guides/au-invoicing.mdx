@@ -1,0 +1,98 @@
+---
+title: "Australia issuing invoices guide"
+sidebarTitle: "Issuing invoices"
+description: Issue Peppol PINT A-NZ invoices, credit notes and RCTIs in Australia, and send them through Peppol.
+---
+
+import SendWorkflow, { auSendWorkflow } from '/snippets/workflows/au/send.mdx';
+import ExampleAccordion from '/snippets/invoices/au/accordion.mdx';
+import AustraliaResources from '/snippets/tables/australia-resources.mdx';
+import FAQ from '/snippets/faqs/au/composers/guide-peppol-invoicing.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+Australian e-invoices travel over the [Peppol](/apps/peppol) network in **PINT A-NZ**, the Peppol International (PINT) specification for Australia and New Zealand, in UBL 2.1. There is no central platform and no clearance: the invoice goes from the supplier's access point to the buyer's. Federal government entities must be able to receive e-invoices, and e-invoicing between businesses is voluntary. See [Invoicing compliance in Australia](/compliance/australia) for the rules.
+
+Invopop converts each GOBL invoice to PINT A-NZ with the [OASIS UBL](/apps/oasis-ubl) app, and sends it through Peppol with the [Peppol](/apps/peppol) app.
+
+For onboarding suppliers, see the companion guide: [Australia supplier registration guide](/guides/au-registration). For receiving invoices, see [Australia receiving invoices guide](/guides/au-receiving).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Supplier** | Supplier registered in the sandbox workspace | Registered supplier required |
+| **Network** | Peppol Test Network | Peppol Production Network |
+
+## Prerequisites
+
+- **A registered supplier**: follow the [Australia supplier registration guide](/guides/au-registration) to onboard the supplier and register it on Peppol before issuing.
+- **The [`peppol-pint-v1` addon](https://docs.gobl.org/addons/peppol-pint-v1)** in `$addons` on every invoice, with `$regime` set to `AU`. It validates the PINT A-NZ rules before the invoice is signed.
+- **The customer's Peppol ID** on the invoice: a `peppol` inbox with scheme `0151` and the customer's ABN as the code. The customer must accept PINT A-NZ on Peppol.
+- **A buyer reference or a purchase order reference**, in `ordering.code`. PINT A-NZ requires one of the two.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Connect the apps">
+    1. Navigate to **Configuration** → **Apps**.
+    2. Find **OASIS UBL** in the app discovery list and click **Connect**.
+    3. Check that the **Australia** and **Peppol** apps are connected. The [supplier registration guide](/guides/au-registration) connects them.
+  </Step>
+  <Step title="Configure the invoice workflow">
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={auSendWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+        <SendWorkflow />
+      </Tab>
+    </Tabs>
+
+    The workflow runs these steps:
+
+    1. **Add sequential code** sets the invoice's `code` from a series.
+    2. **Sign envelope** signs the invoice.
+    3. **Generate UBL document** converts the invoice to PINT A-NZ (document type `pint-aunz-invoice-v1`), validates it and stores the XML on the entry. Credit notes use the same document type.
+    4. **Send Peppol document** sends the XML to the customer's Peppol ID.
+  </Step>
+  <Step title="Configure the self-billing workflow">
+    <Info>You can skip this step if you don't issue recipient created tax invoices (RCTI).</Info>
+
+    Copy the invoice workflow and set the `doc_type` of its **Generate UBL document** step to `pint-aunz-self-billed-invoice-v1`. Run it on invoices tagged `self-billed`, to generate PINT A-NZ Self-billing documents.
+  </Step>
+</Steps>
+
+## Running
+
+<Info>The recommended approach for running jobs is to perform two steps: first upload the document to the [silo](/api-ref/silo/entries/create-an-entry-put), then [create a job](/api-ref/transform/jobs/create-a-job-post).</Info>
+
+Set `$regime` to `AU` and add the `peppol-pint-v1` addon to each invoice. Set the `key` of every tax combo: `standard` for the 10% GST rate, which becomes tax category `S`, and `zero` with a `0%` percent for a GST-free supply, which becomes category `Z`.
+
+To correct an invoice, issue a credit note with `type` `credit-note` and the original invoice in `preceding`. See [Correct an invoice](/guides/correct-invoice).
+
+## Example invoices
+
+<ExampleAccordion />
+
+## FAQ
+
+<FAQ />
+
+More available in our [Australia FAQ](/faq/australia) section
+
+---
+
+<AustraliaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Australia →
+</Card>
