@@ -1,0 +1,205 @@
+---
+title: "Supplier registration for B2C fiscalization in Croatia"
+sidebarTitle: "Registration"
+description: Register a Croatian supplier with its FINA certificate, so that Invopop can fiscalize its B2C invoices with CIS.
+---
+
+import CroatiaResources from '/snippets/tables/croatia-resources.mdx';
+import Supplier from '/snippets/parties/hr/supplier.mdx';
+import RegisterWorkflow, { hrFiskalRegisterWorkflow } from '/snippets/workflows/hr/fiskal-register.mdx';
+import UnregisterWorkflow, { hrFiskalUnregisterWorkflow } from '/snippets/workflows/hr/fiskal-unregister.mdx';
+import FAQ from '/snippets/faqs/hr/composers/guide-fiskal-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+In Croatia, a business that sells to consumers (B2C) must report each sale to the Tax Administration (*Porezna uprava*) at the moment of the sale. This report is called **fiscalization** (*fiskalizacija*). The business sends the invoice to **CIS**, the Tax Administration's fiscalization service, and prints the code that CIS gives back on the receipt. See [Invoicing compliance in Croatia](/compliance/croatia#consumer-sales-b2c) for the rules.
+
+CIS accepts an invoice only when it is signed with a certificate that carries the supplier's **OIB** (*osobni identifikacijski broj*, the Croatian personal identification number). So each supplier gives Invopop its own certificate once, and Invopop signs every invoice of that supplier with it. This guide explains how to register a supplier and collect its certificate.
+
+Once a supplier is registered, continue with the companion guide: [Fiscalizing B2C invoices in Croatia](/guides/hr-fiskal-invoicing).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Supplier** | Registered with a FINA demo certificate | Registered with a production certificate |
+| **Environment** | CIS test | Production CIS |
+
+## Prerequisites
+
+Collect the following from the supplier:
+
+- **OIB**: the supplier's 11-digit OIB. Every Croatian company, sole trader and resident has one, whether or not it is registered for VAT.
+- **FINA certificate**: the certificate the supplier uses for fiscalization, as a PKCS#12 file (`.p12` or `.pfx`) with its private key, and the password that opens it. The certificate must carry the supplier's OIB. In a sandbox workspace, use a FINA **demo** certificate. In a live workspace, use a production certificate.
+- **Business premises in ePorezna**: the supplier registers each business premises (*poslovni prostor*), such as a shop or a restaurant, in [ePorezna](https://e-porezna.porezna-uprava.hr), the Tax Administration's web portal. Each premises gets a label, which every invoice from that premises gives. Invopop does not register the premises and does not check the labels.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Connect the Croatia app">
+    1. Navigate to **Configuration** → **Apps**.
+    2. Find **Croatia** in the app discovery list.
+    3. Click **Connect** to activate.
+  </Step>
+  <Step title="Create the supplier registration workflow">
+    This workflow publishes a link where the supplier uploads its certificate, and waits for the upload.
+
+    <Card iconType="duotone" title="CIS register supplier workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=hr-fiskal-register" horizontal>
+      Add to my workspace →
+    </Card>
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={hrFiskalRegisterWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+        <RegisterWorkflow />
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Create the supplier unregistration workflow">
+    <Info>You can skip this step if you don't plan to unregister suppliers.</Info>
+
+    See [Unregister a supplier](#unregister-a-supplier) for the workflow.
+  </Step>
+</Steps>
+
+### How it works
+
+<Steps>
+  <Step title="Register supplier with CIS">
+    Checks that the party has a Croatian tax ID with its OIB. It then publishes a link to the upload page in the party's `meta`, with the key `registration-link`. The link works for seven days.
+  </Step>
+  <Step title="Set state → Processing">
+    Sets the state of the party entry to `processing`.
+  </Step>
+  <Step title="Wait for CIS certificate upload">
+    Waits until the supplier uploads a certificate that has not expired. The upload ends this step at once.
+  </Step>
+  <Step title="Set state → Registered">
+    Sets the state of the party entry to `registered`. Invopop can now fiscalize the supplier's invoices.
+  </Step>
+</Steps>
+
+If a step fails, the workflow sets the state to `error`.
+
+## Register a supplier
+
+<Steps>
+  <Step title="Upload the supplier">
+    Upload the supplier as a [party](https://docs.gobl.org/draft-0/org/party) with the [Create an entry](/api-ref/silo/entries/create-an-entry-put) endpoint, or create it in the Console. The party must have a Croatian `tax_id` whose `code` is the supplier's OIB. Use the OIB also for a supplier that is not registered for VAT.
+
+    <Supplier />
+  </Step>
+  <Step title="Run the registration workflow">
+    Run the supplier registration workflow on the party, with the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint or with **Run workflow** in the Console. The party's state changes to `processing`.
+  </Step>
+  <Step title="Send the link to the supplier">
+    Open the party in the Console and copy the **registration link**, or [fetch the entry](/api-ref/silo/entries/fetch-an-entry) and read the `meta` row with the key `registration-link`. Send the link to the supplier.
+
+    Each run of the workflow gives a new link. A link works for seven days.
+  </Step>
+  <Step title="The supplier uploads its certificate">
+    The supplier opens the link, selects its certificate file and types its password. The page is in Croatian. Invopop checks the certificate and stores it encrypted. The page also reminds the supplier to register each business premises in ePorezna.
+  </Step>
+  <Step title="The supplier is registered">
+    The workflow continues, and the party's state changes to `registered`.
+  </Step>
+</Steps>
+
+### Certificate checks
+
+Invopop checks the certificate when the supplier uploads it. It does not send anything to CIS, because CIS records every request it receives. An upload is refused when:
+
+| Code | Reason |
+|---|---|
+| `certificate-file` | The file is not a PKCS#12 file with a private key and its certificate, or it is larger than 64 KB. |
+| `certificate-password` | The password does not open the file. |
+| `certificate-key` | The private key is not RSA, or does not belong to the certificate. |
+| `certificate-oib` | The certificate has no OIB, or another OIB than the party's. |
+| `certificate-validity` | The certificate has expired, or is not valid yet. |
+| `certificate-issuer` | The certificate is self-signed, is a demo certificate in a live workspace, or is not a FINA demo certificate in a sandbox workspace. |
+| `certificate-revoked` | FINA has revoked the certificate. |
+
+The supplier corrects the problem and uploads again with the same link.
+
+### Renew a certificate
+
+A certificate expires after a few years. From that date, Invopop cannot fiscalize the supplier's invoices: the fiscalization step ends with the code `certificate-expired`. Before that date, run the registration workflow again on the same party, and send the new link to the supplier. The new certificate replaces the old one, and the supplier keeps its invoice numbers.
+
+## Register a supplier through the API
+
+In a [white-label](/workspace/white-label) setup, you collect the certificate in your own product, and the supplier never opens the Invopop page. The API replaces the link, not the workflow.
+
+<Steps>
+  <Step title="Upload the supplier">
+    Create the supplier's party entry with the [Create an entry](/api-ref/silo/entries/create-an-entry-put) endpoint, as in [Register a supplier](#register-a-supplier). The party must have a Croatian tax ID with its OIB.
+  </Step>
+  <Step title="Run the registration workflow">
+    Run the supplier registration workflow on the party with the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint. The job waits in the **Wait for CIS certificate upload** step.
+  </Step>
+  <Step title="Upload the certificate">
+    Send the certificate to the [Upload CIS certificate](/api-ref/apps/gov-hr/certificate-upload) endpoint, `POST /apps/gov-hr/v1/entry/{id}/certificate`, where `{id}` is the party's silo entry ID. Send the PKCS#12 file base64-encoded, with its password:
+
+    ```json
+    {
+      "data": "MIIKJAIBAzCCCd4GCSqGSIb3DQEHAaCC...",
+      "password": "the-certificate-password"
+    }
+    ```
+
+    A refused certificate answers `400` with one of the codes in [Certificate checks](#certificate-checks). A successful upload ends the wait, and the workflow sets the party's state to `registered`.
+  </Step>
+  <Step title="Check the registration">
+    Use the [Fetch CIS certificate](/api-ref/apps/gov-hr/certificate-fetch) endpoint, `GET` on the same URL, to see whether the supplier is registered and when its certificate expires (`certificate_expires_at`). Use the expiry date to ask the supplier for a new certificate in time.
+  </Step>
+</Steps>
+
+<Note>
+  An upload without the workflow also registers the supplier, and its invoices can be fiscalized. But the party's state does not change.
+</Note>
+
+## Unregister a supplier
+
+Unregistering deletes the supplier's certificate from Invopop and stops the supplier's seat. All the registration links of the party stop working. It does not change anything at the Tax Administration.
+
+<Warning>
+  After you unregister a supplier, Invopop cannot fiscalize its invoices. To fiscalize again, register the supplier again and upload its certificate.
+</Warning>
+
+<Card iconType="duotone" title="CIS unregister supplier workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=hr-fiskal-unregister" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={hrFiskalUnregisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <UnregisterWorkflow />
+  </Tab>
+</Tabs>
+
+At this point, you're ready to fiscalize invoices on behalf of the supplier. Head over to the [Fiscalizing B2C invoices in Croatia](/guides/hr-fiskal-invoicing) guide to continue.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Croatia FAQ](/faq/croatia) section
+
+---
+
+<CroatiaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Croatia →
+</Card>

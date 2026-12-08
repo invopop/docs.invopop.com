@@ -1,0 +1,194 @@
+---
+title: "Fiscalizing B2C invoices in Croatia"
+sidebarTitle: "Invoicing"
+description: Fiscalize Croatian B2C invoices with the Tax Administration's CIS, and get the ZKI, JIR and QR code to print on the receipt.
+---
+
+import CroatiaResources from '/snippets/tables/croatia-resources.mdx';
+import ExampleAccordion from '/snippets/invoices/hr/fiskal-accordion.mdx';
+import InvoiceWorkflow, { hrFiskalInvoiceWorkflow } from '/snippets/workflows/hr/fiskal-invoice.mdx';
+import FAQ from '/snippets/faqs/hr/composers/guide-fiskal-invoicing.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+In Croatia, a business that sells to consumers (B2C) must **fiscalize** each invoice at the moment of the sale: it reports the invoice to **CIS**, the fiscalization service of the Tax Administration (*Porezna uprava*). Croatian law uses one word, *račun*, for both an invoice and a till receipt. This guide says "invoice".
+
+CIS answers with a **JIR**, the unique identifier of the invoice. The printed invoice must show the JIR, the **ZKI** (a protection code computed from the supplier's signature) and a **QR code**. Since 2026, fiscalization applies to every payment method, not only cash. See [Invoicing compliance in Croatia](/compliance/croatia#consumer-sales-b2c) for the rules.
+
+Invopop numbers the invoice, signs it with the supplier's certificate, sends it to CIS and stores the ZKI, the JIR and the QR code on the invoice. Your till or point-of-sale system prints them on the receipt.
+
+For onboarding suppliers, see the companion guide: [Supplier registration for B2C fiscalization in Croatia](/guides/hr-fiskal-registration).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Supplier** | Registered with a FINA demo certificate | Registered with a production certificate |
+| **Environment** | CIS test | Production CIS |
+
+<Note>
+  This guide covers B2C fiscalization (*fiskalizacija računa u krajnjoj potrošnji*). Invoices between Croatian businesses (B2B, eRačun) use a different flow.
+</Note>
+
+## Prerequisites
+
+- **A registered supplier**: follow the [supplier registration guide](/guides/hr-fiskal-registration) to connect the Croatia app and register the supplier with its FINA certificate.
+- **Business premises registered in ePorezna**: the supplier registers each business premises in ePorezna, the Tax Administration's web portal, and gives you its label.
+- **Data from the till**: for each sale, the time of the sale, the payment method, the device that made the sale and the OIB of the operator.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Create the fiscalization workflow">
+    <Card iconType="duotone" title="CIS fiscalize invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=hr-fiskal-invoice" horizontal>
+      Add to my workspace →
+    </Card>
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={hrFiskalInvoiceWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+        <InvoiceWorkflow />
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+Keep the template's settings in the **Add sequential code** step:
+
+- **Dynamic series**: the step keeps one counter for each series, and the addon sets the series from the business premises (or the device). So each premises has its own sequence.
+- **No prefix and no suffix**: CIS takes only digits as the invoice number.
+- **Signing off**: the **Sign envelope** step signs the invoice. Keep it before **Fiscalize invoice with CIS**: Invopop can only add the stamps to a signed invoice.
+
+### How it works
+
+<Steps>
+  <Step title="Set state → Processing">
+    Sets the state of the invoice entry to `processing`.
+  </Step>
+  <Step title="Add sequential code">
+    Gives the invoice the next number of its business premises, or of its device. Silo checks the invoice with the rules of the `hr-fiskal-b2c-v1` addon when it stores the number.
+  </Step>
+  <Step title="Sign envelope">
+    Signs the GOBL envelope.
+  </Step>
+  <Step title="Fiscalize invoice with CIS">
+    Checks that the supplier is registered and that its certificate has not expired. It then converts the invoice, computes the ZKI, signs the request with the supplier's certificate and sends it to CIS. CIS answers with the JIR. The step stores the ZKI, the JIR and the QR code on the invoice as stamps.
+  </Step>
+  <Step title="Set state → Sent">
+    Sets the state of the invoice entry to `sent`.
+  </Step>
+</Steps>
+
+If a step fails, the workflow sets the state to `error`.
+
+## The invoice
+
+Every invoice uses the [`hr-fiskal-b2c-v1`](https://docs.gobl.org/addons/hr-fiskal-b2c-v1) addon, which adds the Croatian fields and checks the rules that CIS applies. The invoice does not need a `code`: the workflow gives it its number.
+
+| Field | What to give |
+|---|---|
+| `$addons` | `["hr-fiskal-b2c-v1"]` |
+| `issue_date`, `issue_time` | The date and time of the sale, in Croatian time. Both are required, and Invopop does not fill them in: they are part of the ZKI. |
+| `supplier.tax_id` | The supplier's OIB, with country `HR`. Also for a supplier that is not registered for VAT. |
+| `supplier.ext.hr-fiskal-vat-status` | `registered` or `not-registered`: whether the supplier is registered for VAT. Required. |
+| `supplier.ext.hr-fiskal-premises` | The label of the business premises registered in ePorezna, up to 20 letters and digits. Required. |
+| `supplier.ext.hr-fiskal-device` | The label of the device (till) that made the sale, up to 20 digits with no leading zero. Required. |
+| `supplier.ext.hr-fiskal-sequence-scope` | `P` when the numbers count per business premises (the default), or `N` when they count per device. |
+| `supplier.people` | The operator, the person at the till: one person with the key `operator` and an `OIB` identity. For a self-service device, use the supplier's OIB. |
+| `payment` | The payment method. For a sale paid at the till, an advance with its key: `cash`, `card`, `credit-transfer` or `other`. For an invoice paid later, the payment instructions. |
+| `customer` | Leave it out for a consumer. A Croatian business that pays in cash or by card must be named, with a Croatian tax ID that holds its OIB. |
+
+Each invoice carries its own copy of the supplier, so give the labels of the premises and the device that made that sale. CIS does not refuse a wrong label.
+
+### Consumption tax and fees
+
+A bar or restaurant pays the consumption tax (*porez na potrošnju*, PP) on drinks, at its municipality's rate of 0% to 3%. Give PP as a charge on the whole invoice, with no taxes, the rate as its `percent`, the drinks' amount without VAT as its `base`, and the extension `hr-fiskal-tax-category: PP`. The line prices must not include PP. See [the consumption tax example](#example-invoices).
+
+A charge with no taxes and no `hr-fiskal-tax-category`, such as a bottle deposit (*povratna naknada*), is sent to CIS as a fee. It needs a `reason`.
+
+### Not supported yet
+
+The addon refuses these invoices before they get a number:
+
+- credit notes and other corrections, and invoices with a negative total,
+- reverse charge, and taxes other than VAT and PP,
+- a rounding amount, a discount without VAT, and a line without VAT. A line with no VAT to charge uses the VAT key `exempt` or `outside-scope`.
+
+## Fiscalize an invoice
+
+<Info>The recommended approach for running jobs is to perform two steps: first upload the document to the [silo](/api-ref/silo/entries/create-an-entry-put), then [create a job](/api-ref/transform/jobs/create-a-job-post).</Info>
+
+<Steps>
+  <Step title="Upload the invoice">
+    Upload the invoice with the [Create an entry](/api-ref/silo/entries/create-an-entry-put) endpoint. See the [example invoices](#example-invoices).
+  </Step>
+  <Step title="Run the fiscalization workflow">
+    Run the fiscalization workflow on the entry with the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint. Add `?wait=30` to get the result in the response, or add a **Send webhook** step to the workflow.
+  </Step>
+  <Step title="Read the stamps">
+    After the job, the envelope's `head.stamps` hold the values to print. Read them from the job's envelope or from the silo entry:
+
+    ```json
+    "stamps": [
+      { "prv": "fiskal-zki", "val": "32c1108aaddb0b6c5ef65c048d6d3b48" },
+      { "prv": "fiskal-jir", "val": "dd8af71e-5b07-49a9-aca1-14118c9da789" },
+      { "prv": "fiskal-qr", "val": "https://porezna.gov.hr/rn?jir=dd8af71e-5b07-49a9-aca1-14118c9da789&datv=20261204_1227&izn=1065" }
+    ]
+    ```
+
+    | Stamp | Meaning |
+    |---|---|
+    | `fiskal-zki` | The ZKI (*zaštitni kod izdavatelja*, the issuer's protection code). |
+    | `fiskal-jir` | The JIR (*jedinstveni identifikator računa*, the unique invoice identifier) that CIS gave. |
+    | `fiskal-qr` | The URL to encode in the QR code. A customer can open it to check the invoice. |
+  </Step>
+  <Step title="Print the receipt">
+    Print the JIR, the ZKI and the QR code on the receipt. Print the invoice number in three parts, `number/premises/device`, such as `1001/KORZO1/1`.
+  </Step>
+</Steps>
+
+### Errors
+
+The **Fiscalize invoice with CIS** step ends with one of these results:
+
+| Result | Code | What to do |
+|---|---|---|
+| OK | | The invoice is fiscalized, and has its stamps. |
+| SKIP | | The invoice already has a JIR. Invopop never sends it again. |
+| KO | `not-registered` | The supplier is not registered in this workspace. Register it, and run the workflow again. |
+| KO | `certificate-expired` | The supplier's certificate has expired. [Renew it](/guides/hr-fiskal-registration#renew-a-certificate), and run the workflow again. |
+| KO | `not-signed` | The invoice is not signed. Keep **Sign envelope** before this step. |
+| KO | `invalid` | The invoice cannot be fiscalized: it has no addon or no number, or the supplier's certificate is not for the invoice's supplier. |
+| KO | CIS's code, such as `s004` | CIS refused the invoice. For a failed check, the code includes the check number, such as `s013-176`. |
+| Waiting | `connection` | CIS could not be reached. Invopop tries again until CIS answers. |
+
+When CIS refuses an invoice, the invoice keeps its number: Croatian invoice numbers must have no gaps. Never delete it. Correct the invoice and run the workflow again, which sends it with the same number.
+
+CIS checks the issue date: it refuses an invoice dated more than 30 days before the day it receives it (`s013-176`), or dated in the future (`s013-177`). When the issue date is only today or tomorrow in Croatia, because a clock runs ahead of CIS, Invopop tries again after midnight on the issue date.
+
+## Example invoices
+
+<ExampleAccordion />
+
+## FAQ
+
+<FAQ />
+
+More available in our [Croatia FAQ](/faq/croatia) section
+
+---
+
+<CroatiaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Croatia →
+</Card>
