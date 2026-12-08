@@ -20,6 +20,8 @@ security:
 paths:
   /apps/gov-hr/v1/entry/{silo_entry_id}/certificate:
     get:
+      operationId: fetchEntryCertificate
+      summary: Fetch registration
       description: Fetch the B2C fiscalization registration of the supplier in a party silo entry.
       parameters:
       - $ref: "#/components/parameters/SiloEntryID"
@@ -39,7 +41,9 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
     post:
-      description: Upload the supplier's FINA application certificate to register it for B2C fiscalization. This endpoint is an alternative to the hosted registration page, for integrators who show their own form.
+      operationId: uploadEntryCertificate
+      summary: Upload CIS certificate
+      description: Upload the supplier's application certificate, usually from FINA, to register it for B2C fiscalization. This endpoint is an alternative to the hosted registration page, for integrators who show their own form.
       parameters:
       - $ref: "#/components/parameters/SiloEntryID"
       requestBody:
@@ -52,7 +56,7 @@ paths:
                 data:
                   description: |-
                     The certificate as a PKCS#12 file (`.p12` or `.pfx`) of up to 64 KB, base64 encoded.
-                    It holds the FINA application certificate issued to the supplier's OIB and its RSA private key.
+                    It holds the application certificate issued to the supplier's OIB, usually by FINA, and its RSA private key.
                   format: byte
                   type: string
                 password:
@@ -80,11 +84,15 @@ paths:
         "403":
           $ref: "#/components/responses/NotEnrolled"
         "413":
-          description: Payload Too Large - The request body is larger than 256 KB.
+          description: Payload Too Large - The request body is larger than 256 KB. This answer has a `message`, not an `error` and a `code`.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Request Entity Too Large
         "422":
           $ref: "#/components/responses/Unprocessable"
         "500":
@@ -118,7 +126,7 @@ components:
           description: Whether the supplier is registered with a certificate in this environment.
           type: boolean
           example: true
-        certificate_not_after:
+        certificate_expires_at:
           description: When the certificate expires. Present only when the supplier is registered.
           type: string
           format: date-time
@@ -151,13 +159,13 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     Unprocessable:
-      description: Unprocessable Entity - The silo entry can't be registered. It doesn't exist, isn't a party (`invalid`), or the party has no Croatian OIB (`no-oib`).
+      description: Unprocessable Entity - The silo entry can't be registered. It doesn't exist (no code), isn't a party (`invalid`), or the party has no Croatian OIB (`no-oib`).
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     InternalError:
-      description: Internal Server Error - The request could not be processed.
+      description: Internal Server Error - The request could not be processed. Try again later.
       content:
         application/json:
           schema:

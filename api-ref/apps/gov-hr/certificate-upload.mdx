@@ -9,7 +9,7 @@ Registers the supplier in a party silo entry for B2C fiscalization with its FINA
 The certificate is the PKCS#12 file (`.p12` or `.pfx`) that FINA issues to the supplier for fiscalization. Send the file base64 encoded, with the password that opens it. A sandbox workspace takes only FINA demo certificates, and a live workspace only production ones.
 
 <Note>
-  Run the supplier registration workflow on the party before you upload the certificate. The workflow waits in its **Wait for CIS certificate upload** step, and the upload ends that step. An upload without the workflow still registers the supplier, but the party's state doesn't change.
+  Run the supplier registration workflow (the **CIS register supplier** template) on the party before you upload the certificate. The workflow waits in its **Wait for CIS certificate upload** step, and the upload ends that step. An upload without the workflow still registers the supplier, but the party's state doesn't change.
 </Note>
 
 Uploading again replaces the certificate, for example before the current one expires.
@@ -25,11 +25,16 @@ Every refusal answers with an `error` message in English and a `code` to show yo
 | `certificate-key` | `400` | The private key isn't RSA, or doesn't belong to the certificate. |
 | `certificate-oib` | `400` | The certificate doesn't name an OIB, or is issued to another OIB than the supplier's. |
 | `certificate-validity` | `400` | The certificate has expired, or isn't valid yet. |
-| `certificate-issuer` | `400` | The certificate isn't from FINA, is self-signed, or is a demo certificate in a live workspace (or a production one in a sandbox workspace). |
-| `certificate-revoked` | `400` | FINA has revoked the certificate. |
+| `certificate-issuer` | `400` | The certificate is self-signed, is a FINA demo certificate in a live workspace, isn't a FINA demo certificate in a sandbox workspace, or its issuer doesn't know it. |
+| `certificate-revoked` | `400` | The issuer has revoked the certificate. |
 | `no-oib` | `422` | The party has no Croatian tax ID with its OIB as the code. |
 | `invalid` | `422` | The silo entry isn't a party. |
+| none | `422` | The silo entry doesn't exist. |
 | `not-enrolled` | `403` | The workspace hasn't enrolled the Croatia app. |
 | `unauthorized` | `401` | The token is missing, or Invopop doesn't accept it. |
 
-A request that isn't valid JSON, or whose `data` isn't base64, answers `400` with no code.
+A request that isn't valid JSON, or whose `data` isn't base64, answers `400` with no code. A request body over 256 KB answers `413` with only a `message`.
+
+For a certificate from FINA, the app asks FINA whether it revoked the certificate. If FINA doesn't answer, the upload answers `500`: send it again later.
+
+In a live workspace, a production certificate from another trusted provider is accepted without the issuer and revocation checks. CIS checks it when the supplier's first invoice is sent.
