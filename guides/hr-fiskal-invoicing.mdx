@@ -77,6 +77,8 @@ Keep the template's settings in the **Add sequential code** step:
   </Step>
   <Step title="Fiscalize invoice with CIS">
     Checks that the supplier is registered and that its certificate has not expired. It then converts the invoice, computes the ZKI, signs the request with the supplier's certificate and sends it to CIS. CIS answers with the JIR. The step stores the ZKI, the JIR and the QR code on the invoice as stamps.
+
+    If CIS gives no JIR, the step stores the ZKI and the QR code without the JIR. See [Invoices without a JIR](#invoices-without-a-jir).
   </Step>
   <Step title="Set state → Sent">
     Sets the state of the invoice entry to `sent`.
@@ -148,6 +150,8 @@ The addon refuses these invoices before they get a number:
   </Step>
   <Step title="Print the receipt">
     Print the JIR, the ZKI and the QR code on the receipt. Print the invoice number in three parts, `number/premises/device`, such as `1001/KORZO1/1`.
+
+    If the invoice has no `fiskal-jir` stamp, print the receipt with the ZKI and the QR code only. See [Invoices without a JIR](#invoices-without-a-jir).
   </Step>
 </Steps>
 
@@ -164,11 +168,25 @@ The **Fiscalize invoice with CIS** step ends with one of these results:
 | KO | `not-signed` | The invoice is not signed. Keep **Sign envelope** before this step. |
 | KO | `invalid` | The invoice cannot be fiscalized: it has no addon or no number, or the supplier's certificate is not for the invoice's supplier. |
 | KO | CIS's code, such as `s004` | CIS refused the invoice. For a failed check, the code includes the check number, such as `s013-176`. |
-| Waiting | `connection` | CIS could not be reached. Invopop tries again for a limited time. If CIS stays unreachable, the step fails: run the workflow again when CIS is back. |
+| Waiting | `connection` | CIS could not be reached. The invoice gets its ZKI and QR code stamps, without a JIR. Invopop tries again for a limited time. See [Invoices without a JIR](#invoices-without-a-jir). |
 
 When CIS refuses an invoice, the invoice keeps its number: Croatian invoice numbers must have no gaps. Never delete it. Correct the invoice and run the workflow again, which sends it with the same number.
 
 CIS checks the issue date: it refuses an invoice dated more than 30 days before the day it receives it (`s013-176`), or dated in the future (`s013-177`). When the issue date is only today or tomorrow in Croatia, because a clock runs ahead of CIS, Invopop tries again after midnight on the issue date.
+
+### Invoices without a JIR
+
+When a send gets no JIR, the sale does not stop. This happens when CIS cannot be reached, or when CIS refuses the invoice. The Fiscalization Act lets the supplier give the buyer the invoice with the ZKI and a QR code that holds the ZKI. The supplier must then send the invoice to CIS within two working days, marked as a late delivery (*naknadna dostava*).
+
+- **Stamps:** the step stores the `fiskal-zki` and `fiskal-qr` stamps, without `fiskal-jir`. The QR code URL has `zki=` in place of `jir=`. Print the receipt with them.
+- **Late delivery:** each later attempt on the unchanged invoice sends it as a late delivery, with the same ZKI. This covers Invopop's own attempts and a run of the workflow by hand.
+- **JIR:** when CIS accepts the invoice, Invopop adds the `fiskal-jir` stamp, and the QR code then holds the JIR.
+
+Invopop tries again for a limited time when CIS cannot be reached. After a number of attempts, the step fails and the workflow sets the state to `error`. When CIS is back, run the workflow again, within the two working days.
+
+Correcting a refused invoice removes its stamps. The next run computes them again and sends the invoice as a new delivery, not a late one.
+
+An invoice that waits for its issue date (`s013-177`, above) has not been issued yet. It gets no stamps until CIS accepts it.
 
 ## Example invoices
 
