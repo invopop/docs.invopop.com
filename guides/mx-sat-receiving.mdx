@@ -1,7 +1,7 @@
 ---
 title: "CFDI receiving invoices guide"
 sidebarTitle: "Receiving invoices"
-description: Import received CFDI documents from Mexico's SAT into your Invopop workspace.
+description: Receive CFDI invoices by email, or download them from Mexico's SAT.
 ---
 
 import ConvertCFDI, { mxSatConvertCfdiWorkflow } from '/snippets/workflows/mx/sat-convert-cfdi.mdx';
@@ -12,38 +12,78 @@ import Party from '/snippets/parties/mx/supplier.mdx';
 import MexicoResources from '/snippets/tables/mexico-resources.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 
-<Warning>
-  This guide uses the [SW Sapien app](/apps/sw-sapien), which is not available by default. Contact us if you are interested in using it.
-</Warning>
-
 ## Introduction
 
-The SAT (_Servicio de Administración Tributaria_) provides mechanisms for bulk downloading CFDI (_Comprobante Fiscal Digital por Internet_) documents, both issued and received. Importing these documents into Invopop lets you convert them to [GOBL](https://docs.gobl.org) format and take advantage of processing capabilities such as accounts payable workflows, PDF generation, and integrations with external systems.
+Importing the CFDIs (_Comprobante Fiscal Digital por Internet_) you receive into Invopop converts them to [GOBL](https://docs.gobl.org), so you can use them in accounts payable workflows, generate PDFs, and send them to other systems. Invopop offers two ways to receive them, and you can use both:
 
-This guide walks you through configuring your Invopop workspace to automatically import **received** invoices from SAT on a recurring schedule. The process uses three apps working together:
+- **[By email](#receive-by-email):** the [Email](/apps/email) app gives the receiving party an address, and imports the CFDI 4.0 invoices and credit notes its suppliers send there, as they arrive.
+- **[From the SAT](#receive-from-the-sat):** the [SW Sapien](/apps/sw-sapien) app downloads the CFDIs issued to the party from the SAT (_Servicio de Administración Tributaria_) on a schedule, so suppliers don't need to send them.
+
+For issuing invoices, see the companion guide: [CFDI issuing guide](/guides/mx-sat-issuing).
+
+## Prerequisites
+
+- An **Invopop workspace**. See the [quickstart guide](/get-started/quickstart) if you need to create one.
+- The **RFC** (_Registro Federal de Contribuyentes_) of the entity whose received invoices you want to import.
+- **For email**: the [Email](/apps/email) app, connected in your workspace.
+- **For the SAT**: an **SW Sapien Efisco account** with API credentials, and the entity's **e.firma (FIEL)** certificate. Visit [sw.com.mx](https://sw.com.mx/) to create an account and obtain your API token. The e.firma is the digital certificate issued by the SAT that authorizes bulk CFDI downloads on behalf of the entity.
+
+## Receive by email
+
+The Email app gives each registered party an address on `invopop.email`, and imports every CFDI 4.0 invoice or credit note sent there as a GOBL invoice, with the party as the customer. Register the party that appears on the CFDIs as the receiver (_receptor_). [Receiving invoices by email](/guides/email#receiving-invoices-by-email) in the Email guide explains each step in detail.
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Create the import workflow">
+    <Card iconType="duotone" title="Email receive invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=email-incoming-import" horizontal>
+      Add to my workspace →
+    </Card>
+  </Step>
+  <Step title="Configure receiving in the Email app">
+    In **Configuration** → **Apps**, open the Email app's **Configure** page. In the **Incoming** section, add a connection with Invopop as the provider and the import workflow from the previous step.
+  </Step>
+  <Step title="Register the party for email">
+    Create the party with `MX` as its tax ID country and its RFC as the code, then run this workflow on it. It gives the party its `invopop.email` address. A registered party costs 20 pops a month.
+
+    <Card iconType="duotone" title="Email register party workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=email-incoming-register" horizontal>
+      Add to my workspace →
+    </Card>
+  </Step>
+  <Step title="Share the address">
+    Give the address to the suppliers that send the party its CFDIs. The Email app lists it in its **Endpoints** tab, and lists each email received in its **Messages** tab, with the jobs it started.
+  </Step>
+</Steps>
+
+### What gets imported
+
+Each CFDI attached to an email becomes one job on the import workflow:
+
+- **Invoices and credit notes** in CFDI 4.0 (types `I` and `E`) are converted to GOBL invoices and credit notes, each stored as an invoice entry with the original XML attached.
+- **Other CFDI types**, such as payment complements (_complementos de pago_), and **CFDI 3.3** fail their job with the reason.
+- A **PDF sent with its CFDI** is attached to the CFDI's entry rather than imported on its own, when their file names match, or when they are the only XML and PDF in the email.
+
+<Note>
+  The SAT stamp (_timbre fiscal digital_) isn't kept on the entry, and the [Validate CFDI with SAT](#validate-received-cfdis) step doesn't support CFDIs received by email yet. To check received CFDIs with the SAT, [download them from the SAT](#receive-from-the-sat): that import workflow validates each one.
+</Note>
+
+## Receive from the SAT
+
+<Warning>
+  This section uses the [SW Sapien app](/apps/sw-sapien), which is not available by default. Contact us if you are interested in using it.
+</Warning>
+
+The SAT provides mechanisms for bulk downloading CFDI documents, both issued and received. This section walks you through configuring your Invopop workspace to automatically import **received** invoices from the SAT on a recurring schedule. The process uses three apps working together:
 
 - **[Cron](/apps/cron):** Schedules the import workflow to run automatically at a regular interval (_e.g._, daily).
 - **[SW Sapien](/apps/sw-sapien):** Downloads CFDIs in bulk from SAT through [SW Sapien's](https://sw.com.mx/) Efisco service, a trusted third-party provider that handles SAT authentication.
 - **[SAT Mexico](/apps/sat-mexico):** Converts CFDI XML documents to GOBL format.
 
-<Tip>
-  To also receive CFDIs straight from your suppliers, give them an address from the [Email](/apps/email) app: each CFDI 4.0 invoice or credit note sent there is imported as a GOBL invoice. See [Receiving invoices by email](/guides/email#receiving-invoices-by-email).
-</Tip>
-
 <Note>
   The SW Sapien app also supports importing _issued_ invoices. See the [SW Sapien app documentation](/apps/sw-sapien) for configuration details.
 </Note>
 
-## Prerequisites
-
-Before you begin, make sure you have:
-
-- An **Invopop workspace**. See the [quickstart guide](/get-started/quickstart) if you need to create one.
-- An **SW Sapien Efisco account** with API credentials. Visit [sw.com.mx](https://sw.com.mx/) to create an account and obtain your API token.
-- The **RFC** (_Registro Federal de Contribuyentes_) of the entity whose received invoices you want to import.
-- The entity's **e.firma (FIEL)** certificate. This digital certificate issued by SAT is required to authorize bulk CFDI downloads on behalf of the entity.
-
-## How it works
+### How it works
 
 The import process follows three main stages:
 
@@ -51,7 +91,7 @@ The import process follows three main stages:
 2. **Downloading:** Each import job runs the [SW Sapien app](/apps/sw-sapien) to request CFDIs from SAT via Efisco for the given time window. Once the download is ready, it uploads each CFDI file and creates a conversion job.
 3. **Converting:** Each conversion job runs the [SAT Mexico app's](/apps/sat-mexico) import action to convert the CFDI XML into GOBL format.
 
-## Setup
+### Setup
 
 Configure your Invopop workspace for receiving CFDI imports by following these steps in the [Invopop Console](https://console.invopop.com):
 
@@ -168,11 +208,11 @@ After adding the template, open the **Subscribe to Periodic Import** step and se
 
 </Steps>
 
-## Running
+### Running
 
 With all workflows in place, you can now register parties and start receiving invoices. For each entity whose invoices you want to import, you need to register them with SW Sapien's Efisco service and then subscribe them to periodic imports.
 
-### Register a receiving party
+#### Register a receiving party
 
 <Steps>
   <Step title="Create the party">
@@ -224,7 +264,7 @@ With all workflows in place, you can now register parties and start receiving in
   </Step>
 </Steps>
 
-### Monitor imported invoices
+#### Monitor imported invoices
 
 Once the subscription is active, the [Cron app](/apps/cron) will automatically create an import job at each configured interval (for example, daily). Here is what happens during each cycle:
 
@@ -244,7 +284,7 @@ Once the subscription is active, the [Cron app](/apps/cron) will automatically c
 
 If errors occur during any stage, the rescue steps in the corresponding workflow will set the document state to `Error`, allowing you to identify and resolve issues through the Console or API.
 
-### Run the CFDI import manually
+#### Run the CFDI import manually
 
 For testing purposes, you can trigger the EFisco bulk CFDI import workflow manually instead of waiting for the Cron app to execute it on schedule.
 
@@ -267,11 +307,11 @@ For testing purposes, you can trigger the EFisco bulk CFDI import workflow manua
   </Step>
 </Steps>
 
-### Unsubscribe a party
+#### Unsubscribe a party
 
 To stop importing invoices for a specific party, create a workflow with the Cron **Unsubscribe** action and execute it on the party's entry. This removes the subscription and no further import jobs will be scheduled.
 
-## Validate received CFDIs
+### Validate received CFDIs
 
 Before relying on a received invoice, for example to claim it for tax purposes, you can check it with the SAT. The SAT Mexico app's **Validate CFDI with SAT** step checks that the CFDI attached to the document:
 
