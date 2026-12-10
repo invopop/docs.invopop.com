@@ -170,7 +170,12 @@ The **Fiscalize invoice with CIS** step ends with one of these results:
 | KO | CIS's code, such as `s004` | CIS refused the invoice. For a failed check, the code includes the check number, such as `s013-176`. |
 | Waiting | `connection` | CIS could not be reached. The invoice gets its ZKI and QR code stamps, without a JIR. Invopop tries again for a limited time. See [Invoices without a JIR](#invoices-without-a-jir). |
 
-When CIS refuses an invoice, the invoice keeps its number: Croatian invoice numbers must have no gaps. Never delete it. Correct the invoice and run the workflow again, which sends it with the same number.
+When CIS refuses an invoice, the invoice keeps its number: Croatian invoice numbers must have no gaps. Never delete it. The buyer already has the invoice (see [Invoices without a JIR](#invoices-without-a-jir)), so fix only what CIS reports:
+
+1. Remove the invoice's signatures and stamps, and fix it. See [Editing documents](/console/doc-edit).
+2. Run the workflow again on the same invoice. It sends the invoice with the same number, as a late delivery.
+
+Do not change the sale: the total, the issue date and time, the number, the premises or the device. A change to the sale needs a cancelling invoice and a new invoice, which the Croatia app does not support yet.
 
 CIS checks the issue date: it refuses an invoice dated more than 30 days before the day it receives it (`s013-176`), or dated in the future (`s013-177`). When the issue date is only today or tomorrow in Croatia, because a clock runs ahead of CIS, Invopop tries again after midnight on the issue date.
 
@@ -179,7 +184,7 @@ CIS checks the issue date: it refuses an invoice dated more than 30 days before 
 When a send gets no JIR, the sale does not stop. This happens when CIS cannot be reached, or when CIS refuses the invoice. The Fiscalization Act lets the supplier give the buyer the invoice with the ZKI and a QR code that holds the ZKI. The supplier must then send the invoice to CIS within two working days, marked as a late delivery (*naknadna dostava*).
 
 - **Stamps:** the step stores the `fiskal-zki` and `fiskal-qr` stamps, without `fiskal-jir`. The QR code URL has `zki=` in place of `jir=`. Print the receipt with them.
-- **Late delivery:** each later attempt on the unchanged invoice sends it as a late delivery, with the same ZKI. This covers Invopop's own attempts and a run of the workflow by hand.
+- **Late delivery:** each later attempt sends the invoice as a late delivery, with the same ZKI. This covers Invopop's own attempts, a run of the workflow by hand, and a run after you fix an invoice that CIS refused. Invopop keeps the ZKI when you remove the stamps to fix the invoice.
 - **JIR:** when CIS accepts the invoice, Invopop adds the `fiskal-jir` stamp, and the QR code then holds the JIR.
 
 Invopop tries again for a limited time when CIS cannot be reached. After a number of attempts, the step fails and the workflow sets the state to `error`. When CIS is back, run the workflow again, within the two working days.
