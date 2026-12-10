@@ -1,7 +1,7 @@
 ---
 title: "Conditions and error handling"
 sidebarTitle: "Conditions"
-description: "Run extra steps when a workflow step returns a specific response or fails, and decide what happens when a job cannot recover."
+description: "Run extra steps when a workflow step returns a specific response or fails, branch on the document or its files, and decide what happens when a job cannot recover."
 ---
 
 Responses and exceptions create blocks of steps that only run for a specific outcome of a workflow step:
@@ -54,6 +54,48 @@ As an example, we will handle the case where a supplier is not registered in the
     To end the workflow after the block, open the menu on the block's label and select **Add stop**.
   </Step>
 </Steps>
+
+## Branching on the document
+
+Codes come from a step's result. To branch on the document itself, add an **If / Else** step (`silo.if`) followed by a **Handle Response** block for `true` or `false`. The step evaluates a boolean expression and returns the code `true` when it holds and `false` otherwise, including when the result isn't a boolean. An expression that can't be evaluated, such as one using an unknown function, fails the step with a `KO`.
+
+Expressions use the [Expr language](https://expr-lang.org/docs/language-definition): field access with dots or brackets, comparisons, `&&`, `||` and `!`, and functions such as `any`, `none`, `all`, `len`, `lower`, `hasPrefix` and `hasSuffix`. The **Scope** setting picks what the expression sees:
+
+| Scope | Variables | Example |
+|---|---|---|
+| `doc` | The fields of the GOBL document | `type == "credit-note"` |
+| `env` | `head` and `doc`, the envelope | `doc["$schema"] endsWith "bill/invoice"` |
+| `entry` | `head`, `doc` and `files`, the silo entry | `any(files, {.key == "pdf"})` |
+
+With the `entry` scope, `files` lists the entry's files, each with only its `name`, `key` and `category`. It's always a list, empty when the entry has no files, so `any(files, …)` works on every entry. More examples:
+
+* `any(files, {.category == "format" && hasSuffix(lower(.name), ".pdf")})`: the entry has a PDF in the format category.
+* `doc.type == "credit-note" && none(files, {.key == "pdf"})`: a credit note without a PDF yet.
+
+For example, to generate a PDF only when the entry doesn't already have one, such as one the supplier sent:
+
+```json
+{
+  "steps": [
+    {
+      "id": "has-pdf",
+      "name": "Entry already has a PDF?",
+      "action": "silo.if",
+      "config": {
+        "scope": "entry",
+        "expr": "any(files, {hasSuffix(lower(.name), \".pdf\")})"
+      },
+      "next": [
+        { "code": "true", "step_id": "email" }
+      ]
+    },
+    { "id": "pdf", "name": "Generate PDF", "action": "pdf" },
+    { "id": "email", "name": "Send email", "action": "email.send" }
+  ]
+}
+```
+
+When the entry has a PDF, the job jumps to `email`; otherwise it carries on to `pdf` first.
 
 ## Error handling
 
