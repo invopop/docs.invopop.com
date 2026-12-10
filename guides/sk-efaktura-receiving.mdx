@@ -1,0 +1,102 @@
+---
+title: "eFaktúra receiving invoices guide"
+sidebarTitle: "Receiving invoices"
+description: Receive the e-invoices Slovak suppliers send to your registered parties over Peppol.
+---
+
+import ReceiveInvoiceWorkflow, { skEfakturaReceiveInvoiceWorkflow } from '/snippets/workflows/sk/efaktura-receive-invoice.mdx';
+import SlovakiaResources from '/snippets/tables/slovakia-resources.mdx';
+import FAQ from '/snippets/faqs/sk/composers/guide-efaktura-receiving.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+Invoices sent to a registered party's Peppol address arrive at Invopop as soon as the sender's provider delivers them. For each one, the [Peppol app](/apps/peppol) starts your receive workflow, which turns the document into a GOBL invoice in a new silo entry, together with the original XML.
+
+In Slovakia, the receiving provider must also **answer every invoice** it receives, telling the sender's provider that the invoice arrived and was accepted. The receive workflow sends that answer for you.
+
+Registering the parties themselves is covered in the companion guide: [eFaktúra supplier registration](/guides/sk-efaktura-supplier).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Party** | Registered in sandbox | Registered in live |
+| **Peppol** | Peppol test network | Peppol production network |
+
+## Prerequisites
+
+- **The Slovakia and Peppol apps connected**: navigate to **Configuration** → **Apps**, find **Slovakia** and **Peppol**, and click **Connect** on each.
+- **A party ready to register**: a party receives invoices once it's registered, so set up the receive workflow below before registering it.
+
+## Setup
+
+<Steps>
+<Step title="Create the receive workflow">
+The receive step reads the incoming document and stores it as a GOBL invoice in a new silo entry. The steps after it file the invoice under expenses, answer the sender and, when needed, report the invoice to FS SR. You can add your own steps after them.
+
+<Card iconType="duotone" title="Receive invoice on eFaktúra workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=sk-receive" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={skEfakturaReceiveInvoiceWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+    <ReceiveInvoiceWorkflow />
+  </Tab>
+</Tabs>
+</Step>
+
+<Step title="Select the workflow in the Peppol app">
+Navigate to **Configuration** → **Apps**, find the **Peppol** app, click **Configure**, and select the receive workflow you just created as the **Incoming workflow**. Every document your parties receive over Peppol goes to this workflow, so save the configuration before registering any party.
+
+<Frame caption="Selecting the incoming workflow in the Peppol app">
+  <img src="/assets/guides/sk-efaktura-peppol-incoming-workflow.png" alt="The Peppol app configuration with the incoming workflow selected" />
+</Frame>
+</Step>
+
+<Step title="Register the party">
+Run the registration workflow on the party as described in the [supplier registration guide](/guides/sk-efaktura-supplier#register-a-supplier).
+</Step>
+</Steps>
+
+## Receiving invoices
+
+From then on, receiving is automatic: each invoice sent to a registered party becomes one silo entry, processed by your receive workflow.
+
+The workflow's steps split the work:
+
+- **Receive invoice** creates the silo entry with the GOBL invoice and the original XML.
+- **Set folder** files it under **Invoices** → **Expenses**.
+- **Accept invoice** tells the sender's provider that the invoice arrived and was accepted. This is a technical answer: it confirms delivery, not that the invoice is correct or will be paid.
+- **Report invoice to the tax authority** sends a tax report to FS SR only for a **self-billed** invoice, one the buyer issued on your party's behalf. For an ordinary invoice the supplier's provider reports it, so this step is skipped.
+
+When the job finishes, the invoice is in the `registered` state.
+
+<Frame caption="A received Slovak invoice">
+  <img src="/assets/guides/sk-efaktura-received-invoice.png" alt="A received invoice in the Expenses folder" />
+</Frame>
+
+<Note>
+  The incoming workflow is shared by all your parties, Slovak or not. The tax report step skips every invoice it doesn't need to report, so you can use this workflow for invoices from other countries too.
+</Note>
+
+## FAQ
+
+<FAQ />
+
+More available in our [Slovakia FAQ](/faq/slovakia) section
+
+---
+
+<SlovakiaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Slovakia →
+</Card>
