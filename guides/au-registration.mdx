@@ -13,25 +13,39 @@ import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 
 ## Introduction
 
-Australian businesses send and receive e-invoices over the [Peppol](/apps/peppol) network, in the **PINT A-NZ** format. Before a supplier can do so through Invopop, Invopop must check who it is. The A-NZ Peppol Guidance Note 10 (End User Identification) asks every service provider to check the identity of the business and of the person who acts for it.
+Australian businesses send and receive e-invoices over the [Peppol](/apps/peppol) network, in the **PINT A-NZ** format. Before a supplier can do so through Invopop, Invopop must verify its identity with [ABN Lookup](https://abr.business.gov.au/), the public lookup service of the Australian Business Register (ABR), as the A-NZ Peppol Guidance Note 10 (End User Identification) requires.
 
-The Australia app runs this check. The supplier's representative completes an onboarding, Invopop approves it, and the app checks the ABN and the business name on the Australian Business Register (ABR). The Peppol app then registers the supplier with its ABN as Peppol ID.
+Sandbox workspaces can choose between the `simulation` and `developer` registration modes, in the `mode` of the **Register supplier** step. Simulation runs the same checks as live: the ABN and the party name are checked against the public register. Developer accepts any valid AU tax ID, without the lookup. The table below shows the registration modes.
+
+| Mode | ABN lookup | Environment |
+|---|---|---|
+| `simulation` (default) | Yes | Sandbox |
+| `developer` | No | Sandbox |
+| `live` | Yes, always | Live |
 
 For issuing invoices, see the companion guide: [Australia issuing invoices guide](/guides/au-invoicing). For receiving invoices, see [Australia receiving invoices guide](/guides/au-receiving).
 
 | - | Sandbox | Live |
 |---|---|---|
 | **Onboarding** | Approved as soon as the supplier confirms | Reviewed by Invopop |
-| **ABR check** | Runs in `simulation` mode (default), skipped in `developer` mode | Always runs |
 | **Network** | Peppol Test Network | Peppol Production Network |
 
 <Info>In sandbox, set the configuration of the **Wait for supplier approval** step to `{"response": "reject"}` to test a rejection.</Info>
+
+## ABN and name check
+
+The **Register supplier** step looks up the ABN with ABN Lookup:
+
+- The ABN must be **active**. A cancelled or unknown ABN fails with `ABN <abn> is not active on the Australian Business Register`.
+- The party name must match the **entity name** or one of the **business names** registered for the ABN. Upper and lower case, and spaces at the start or end, are ignored. Trading names are not accepted, because ABN Lookup no longer publishes them. A mismatch fails and lists the names the ABR holds. Update the party name, or the supplier's details on the ABR, and run the workflow again.
+
+The step records the mode the supplier was registered under (`simulation`, `developer` or `live`) in the entry's **Meta** tab, under `registration-mode`.
 
 ## Prerequisites
 
 - **An Australian Business Number (ABN)** as the party's tax ID (`tax_id.country` `AU`). The ABN must be active on the [Australian Business Register](https://abr.business.gov.au/).
 - **A Peppol inbox** on the party with scheme `0151` and the ABN as the code. Registration uses it as the supplier's Peppol ID, `0151:<ABN>`.
-- **The registered business name**: the party name must match the entity name or one of the business names that the ABR holds for the ABN. Trading names do not count.
+- **The registered business name**: the party name must match the name the ABR holds for the ABN (see [ABN and name check](#abn-and-name-check)).
 - **The representative**: the person who acts for the business, with their first name, last name, role, an email address and a phone number, and a photo of their identity document, such as an ID card or a passport.
 
 ## Setup
@@ -72,7 +86,7 @@ All of the following steps must be carried out from the [Invopop Console](https:
     <Supplier />
   </Step>
   <Step title="Run the registration workflow">
-    Click <kbd>Select Workflow</kbd>, choose the **Australia register supplier** workflow and click <kbd>Run Workflow</kbd>. The **Start supplier approval** step checks the ABN and the Peppol inbox, adds the Peppol endpoint and opens the onboarding. The state of the entry changes to <Badge color="yellow">Processing</Badge>.
+    Click <kbd>Select Workflow</kbd>, choose the **Australia register supplier** workflow and click <kbd>Run Workflow</kbd>. The **Start supplier approval** step checks that the party has an AU tax ID (ABN) and a Peppol inbox with that same ABN, adds the Peppol endpoint and opens the onboarding. The state of the entry changes to <Badge color="yellow">Processing</Badge>.
 
     The onboarding link appears in the entry's **Meta** tab, under `link`. Send it to the supplier's representative.
   </Step>
@@ -107,32 +121,6 @@ All of the following steps must be carried out from the [Invopop Console](https:
     The representative confirms. Invopop reviews the onboarding, and the registration continues on its own once it is approved.
   </Step>
 </Steps>
-
-## ABN and name check
-
-The **Register supplier** step looks up the ABN with the ABR's [ABN Lookup](https://abr.business.gov.au/) service:
-
-- The ABN must be **active**. A cancelled or unknown ABN fails with `ABN <abn> is not active on the Australian Business Register`.
-- The party name must match the **entity name** or one of the **business names** registered for the ABN. Upper and lower case, and spaces at the start or end, are ignored. Trading names are not accepted, because ABN Lookup no longer publishes them. A mismatch fails and lists the names the ABR holds. Update the party name, or the supplier's details on the ABR, and run the workflow again.
-
-In sandbox, the `mode` of the **Register supplier** step chooses whether the check runs:
-
-| Mode | ABR check | Use it to |
-|---|---|---|
-| `simulation` (default) | Runs, as in live | Test the supplier's real ABN and business name before going live |
-| `developer` | Skipped | Register sample parties with any valid ABN |
-
-```json
-{
-  "mode": "developer"
-}
-```
-
-Live workspaces always run the check, whatever the mode. The step records the mode the supplier was registered under (`simulation`, `developer` or `live`) in the entry's **Meta** tab, under `registration-mode`.
-
-<Warning>
-  A Peppol ID can be registered by only one supplier entry per environment. A second entry with the same Peppol ID fails with `endpoint <id> is already registered by silo entry <id>`.
-</Warning>
 
 ## Unregister a supplier
 
