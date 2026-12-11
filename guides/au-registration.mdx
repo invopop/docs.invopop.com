@@ -1,0 +1,160 @@
+---
+title: "Australia supplier registration guide"
+sidebarTitle: "Supplier registration"
+description: Approve an Australian supplier, check its ABN and register it on Peppol for PINT A-NZ.
+---
+
+import AustraliaResources from '/snippets/tables/australia-resources.mdx';
+import Supplier from '/snippets/parties/au/supplier.mdx';
+import RegisterWorkflow, { auRegisterWorkflow } from '/snippets/workflows/au/register.mdx';
+import UnregisterWorkflow, { auUnregisterWorkflow } from '/snippets/workflows/au/unregister.mdx';
+import FAQ from '/snippets/faqs/au/composers/guide-peppol-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+Australian businesses send and receive e-invoices over the [Peppol](/apps/peppol) network, in the **PINT A-NZ** format. Before a supplier can do so through Invopop, Invopop must verify its identity with [ABN Lookup](https://abr.business.gov.au/), the public lookup service of the Australian Business Register (ABR).
+
+Sandbox workspaces can choose between the `simulation` and `developer` registration modes, in the `mode` of the **Register party** step's configuration. Simulation runs the same checks as live: the ABN and the party name are checked against the public register. Developer accepts any valid AU tax ID, without the lookup. The table below shows the registration modes.
+
+| Mode | ABN lookup | Environment |
+|---|---|---|
+| `simulation` | Yes | Sandbox |
+| `developer` | No | Sandbox |
+| `live` | Yes | Live |
+
+For issuing invoices, see the companion guide: [Australia issuing invoices guide](/guides/au-invoicing). For receiving invoices, see [Australia receiving invoices guide](/guides/au-receiving).
+
+<Info>In sandbox, set the configuration of the **Wait for approval** step to `{"response": "reject"}` to test a rejection.</Info>
+
+## ABN and name check
+
+Before running the workflow, check your ABN and registered name on [ABN Lookup](https://abr.business.gov.au/). The **Register party** step looks up the ABN with ABN Lookup:
+
+- The ABN must be **active**. A cancelled or unknown ABN fails with `ABN <abn> is not active on the Australian Business Register`.
+- The party name must match the **entity name** or one of the **business names** registered for the ABN. Upper and lower case, and spaces at the start or end, are ignored. Trading names are not accepted, because ABN Lookup no longer publishes them.
+
+The step records the mode the supplier was registered under (`simulation`, `developer` or `live`) in the entry's **Meta** tab, under `registration-mode`.
+
+## Prerequisites
+
+- **An Australian Business Number (ABN)** as the party's tax ID (`tax_id.country` `AU`). The ABN must be active on the [Australian Business Register](https://abr.business.gov.au/).
+- **A Peppol inbox** on the party with scheme `0151` and the ABN as the code. Registration uses it as the supplier's Peppol ID, `0151:<ABN>`.
+- **The registered business name**: the party name must match the name the ABR holds for the ABN (see [ABN and name check](#abn-and-name-check)).
+- **The representative**: the person who acts for the business, with their first name, last name, role, an email address and a phone number, and a photo of their identity document, such as an ID card or a passport.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Connect the Australia app">
+    1. Navigate to **Configuration** → **Apps**.
+    2. Find **Australia** in the app discovery list.
+    3. Click **Connect** to activate.
+  </Step>
+  <Step title="Connect the Peppol app">
+    Follow the [Peppol guide](/guides/peppol) to connect and configure the Peppol app.
+  </Step>
+  <Step title="Configure the supplier registration workflow">
+    <Card iconType="duotone" title="Australia register party workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=au-register" horizontal>
+      Add to my workspace →
+    </Card>
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={auRegisterWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+        <RegisterWorkflow />
+      </Tab>
+    </Tabs>
+
+    The **Register party on Peppol** step runs in **Automatic** mode. For an Australian party, it registers two document groups: **Australia and New Zealand invoices** (the PINT A-NZ invoice and credit note) and **Australia and New Zealand self-billing** (the PINT A-NZ self-billed invoice and credit note). In **Manual** mode, tick those groups in the step's configuration. 
+  </Step>
+</Steps>
+
+## Register a supplier
+
+<Steps>
+  <Step title="Upload the supplier">
+    In the left sidebar, go to the **Parties** section and click **Suppliers**. Click **+ New Supplier**, paste the example below and adapt it. Click <kbd>Build</kbd> to validate the document, then <kbd>Save</kbd>.
+
+    <Supplier />
+  </Step>
+  <Step title="Run the registration workflow">
+    Click <kbd>Select Workflow</kbd>, choose the **Australia register party** workflow and click <kbd>Run Workflow</kbd>. The state of the entry changes to <Badge color="yellow">Processing</Badge>. The **Start approval** step checks that the party has an AU tax ID (ABN) and a Peppol inbox with that same ABN, adds the Peppol endpoint and opens the onboarding.
+
+    The onboarding link appears in the entry's **Meta** tab, under `link`. Send it to the supplier's representative.
+  </Step>
+  <Step title="Complete the onboarding">
+    The representative follows the link and completes the [onboarding wizard](#the-onboarding-wizard).
+  </Step>
+  <Step title="Wait for the approval">
+    When Invopop approves the onboarding, the workflow continues. The **Wait for approval** step stores the approved party, countersigned by Invopop, as a new version of the entry. If the onboarding is rejected, the workflow fails with the reason.
+  </Step>
+  <Step title="Check the ABN and register">
+    The **Register party** step checks the ABN and the party name on the ABR (see [ABN and name check](#abn-and-name-check)). The **Register party on Peppol** step then registers the supplier on Peppol, and the state changes to <Badge color="green">Registered</Badge>.
+  </Step>
+</Steps>
+
+<Note>
+  An approval covers the party as it was when Invopop approved it. If the party changes after the approval, the **Register party** step fails with `details have changed since approving the party`. Run the [unregistration workflow](#unregister-a-supplier), then the registration workflow again, and the supplier completes a new onboarding. Running the registration workflow on a party that is already approved and unchanged skips the onboarding.
+</Note>
+
+## The onboarding wizard
+
+<Steps>
+  <Step title="Business details">
+    The representative checks the business name and fills in their first name, last name and role, and the business's email address and phone number. The values come from the party when it has them, and saving them updates the party. The party name must match the ABR, so correct it here if needed.
+  </Step>
+  <Step title="General terms">
+    The representative reads and accepts the general terms and conditions. By accepting them, they state that they are authorised to act for the business.
+  </Step>
+  <Step title="Identity">
+    The representative uploads a photo of the front of their identity document, and of the back unless it is a passport, as PNG or JPEG files of up to 4 MB.
+  </Step>
+  <Step title="Confirm">
+    The representative confirms. Invopop reviews the onboarding, and the registration continues on its own once it is approved.
+  </Step>
+</Steps>
+
+## Unregister a supplier
+
+The unregistration workflow removes the supplier from Peppol, closes its registration in the Australia app, and removes Invopop's countersignature from the party.
+
+<Card iconType="duotone" title="Australia unregister party workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=au-unregister" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={auUnregisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <UnregisterWorkflow />
+  </Tab>
+</Tabs>
+
+At this point, you're ready to start sending invoices on behalf of the supplier. Head over to the [Australia issuing invoices guide](/guides/au-invoicing) to continue.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Australia FAQ](/faq/australia) section
+
+---
+
+<AustraliaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Australia →
+</Card>

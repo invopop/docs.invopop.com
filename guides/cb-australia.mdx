@@ -1,0 +1,80 @@
+---
+title: "Chargebee in Australia"
+sidebarTitle: "Australia"
+icon: "https://assets.invopop.com/flags/au.svg"
+description: "Send Peppol PINT A-NZ e-invoices from Chargebee to Australian customers"
+---
+
+import AUPeppolExample from '/snippets/workflows/chargebee/cb-au-peppol.mdx'
+import FAQ from '/snippets/faqs/au/composers/guide-chargebee-invoicing.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+import { chargebeeCbAuPeppolWorkflow } from '/snippets/workflows/chargebee/cb-au-peppol.mdx';
+
+Australia uses the Peppol network for e-invoicing, in the **PINT A-NZ** format (Peppol International for Australia and New Zealand, in UBL 2.1). Every invoice must carry the `peppol-pint-v1` addon under the `AU` regime, and every Australian Peppol ID is the customer's **ABN** under scheme `0151`. See the [Australia issuing invoices guide](/guides/au-invoicing) for how Invopop issues PINT A-NZ invoices.
+
+This guide assumes you have already connected the Chargebee app and completed the general setup — see the [Chargebee overview](/guides/chargebee) first if you haven't.
+
+**Required apps:** [Peppol](/apps/peppol), [OASIS UBL](/apps/oasis-ubl), Australia
+
+<Info>
+  Before processing any invoices, you must register your supplier on the Peppol network through Invopop. Australian suppliers register with the [Australia supplier registration guide](/guides/au-registration), which checks your ABN and business name on the Australian Business Register.
+</Info>
+
+## Workflow
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={chargebeeCbAuPeppolWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+    <Note>
+      Unlike the Belgium template, this workflow has no **Lookup Peppol participant** step. Set the customer's Peppol ID with the `cf_gobl_customer_inbox_peppol` [custom field](/guides/chargebee#custom-fields-metadata), as described in [Peppol participant ID](#peppol-participant-id).
+    </Note>
+    <AUPeppolExample />
+  </Tab>
+</Tabs>
+
+The workflow runs these steps:
+
+1. **Import document from Chargebee** imports the invoice or credit note.
+2. **Download PDF from Chargebee** downloads the Chargebee PDF of the invoice.
+3. **Modify silo entry** adds the `peppol-pint-v1` addon, which validates the PINT A-NZ rules before the invoice is signed.
+4. **Sign envelope** signs the invoice.
+5. **Generate UBL document** converts the invoice to PINT A-NZ (document type `pint-aunz-invoice-v1`) and attaches the Chargebee PDF to the XML. Credit notes use the same document type.
+6. **Send Peppol document** sends the XML to the customer's Peppol ID.
+7. **Update Chargebee** posts the result back on the Chargebee invoice.
+
+## Peppol participant ID
+
+Australian Peppol IDs follow one format: scheme `0151` followed by the customer's ABN. Set it on each Australian customer before any invoices are processed.
+
+| Field | Metadata key | Custom field key | Example |
+| ----- | ------------ | ---------------- | ------- |
+| Peppol Participant ID | `gobl-customer-inbox-peppol` | `cf_gobl_customer_inbox_peppol` | `0151:53004085616` |
+
+<Note>
+  The metadata keys listed above follow the Chargebee metadata format (hyphens, no `cf_` prefix). If you prefer to use custom fields instead, replace hyphens with underscores and add the `cf_` prefix. See [Custom fields & metadata](/guides/chargebee#custom-fields-metadata) for details.
+</Note>
+
+## GST
+
+Name your tax `GST` in Chargebee, so the app imports it under the GST category of the Australian regime. The standard 10% rate becomes PINT A-NZ tax category `S`, and a GST-free supply becomes category `Z`. See the [Australia invoicing guide](/guides/au-invoicing) for the tax combos.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Australia FAQ](/faq/australia) section
+
+---
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about your Chargebee integration →
+</Card>
