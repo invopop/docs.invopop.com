@@ -1,0 +1,233 @@
+# OpenAPI gov-nz v1 Specification
+# This document is created by hand.
+openapi: 3.1.0
+info:
+  contact:
+    email: dev@invopop.com
+    name: Invopop Developers
+  description:
+    Set of end-points for the New Zealand app, to complete a supplier's
+    onboarding without the hosted onboarding pages.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  title: New Zealand Service API
+  version: 0.1.0
+servers:
+  - description: production
+    url: https://api.invopop.com
+security:
+  - InvopopAuth: []
+paths:
+  /apps/gov-nz/v1/entry/{silo_entry_id}/terms:
+    get:
+      operationId: fetchEntryTerms
+      summary: Fetch the general terms
+      description: |-
+        Returns the general terms that the representative accepts, in
+        Markdown.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: The general terms.
+          content:
+            text/markdown:
+              schema:
+                type: string
+                example: |-
+                  These terms apply when you authorize Invopop S.L. ("Invopop") to act on behalf of your business...
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: acceptEntryTerms
+      summary: Accept the general terms
+      description: |-
+        Records that the representative accepts the general terms on
+        behalf of the business. Does nothing when the terms are already
+        accepted.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "204":
+          description: Acceptance stored.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-nz/v1/entry/{silo_entry_id}/identity:
+    post:
+      operationId: uploadEntryIdentity
+      summary: Upload the identity document
+      description: |-
+        Stores the representative's identity document. Send the `front`
+        and, unless it is a passport, the `back` in the same request.
+        Uploading again replaces the earlier images.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityUpload"
+      responses:
+        "204":
+          description: Identity document stored.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-nz/v1/entry/{silo_entry_id}/confirm:
+    post:
+      operationId: confirmEntry
+      summary: Confirm the onboarding
+      description: |-
+        Submits the onboarding, to be decided by its checks, like the
+        confirm step of the onboarding wizard. Requires the party's name,
+        email, phone and representative, the accepted general terms, and
+        the front of the representative's identity document.
+
+        Once the onboarding is decided, the **Wait for approval** step
+        continues the registration workflow.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "204":
+          description: Onboarding submitted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+components:
+  parameters:
+    SiloEntryID:
+      name: silo_entry_id
+      in: path
+      required: true
+      description: ID of the `org.Party` silo entry being onboarded.
+      schema:
+        type: string
+        example: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+
+  schemas:
+    IdentityUpload:
+      type: object
+      required: [front]
+      properties:
+        front:
+          type: string
+          format: byte
+          description: |-
+            Base64-encoded image of the front of the identity document,
+            or of the photo page of a passport. Must be `image/png` or
+            `image/jpeg`, maximum 4 MB once decoded.
+        back:
+          type: string
+          format: byte
+          description: |-
+            Base64-encoded image of the back of the identity document.
+            Leave it out for a passport. Must be `image/png` or
+            `image/jpeg`, maximum 4 MB once decoded.
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human-readable description of the error.
+          example: "The identity document must be a PNG or JPEG image."
+
+  responses:
+    BadRequest:
+      description: |-
+        The request is not valid: the body is malformed or larger than
+        16 MB, the `front` is missing, or an image is not PNG or JPEG or
+        is larger than 4 MB. On confirm, the onboarding is missing
+        something, which the error names: the party's name, email, phone
+        or representative (set them on the party and run the **Start
+        approval** step again), the accepted general terms, or the front
+        of the identity document.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "The general terms have not been accepted."
+
+    Unauthorized:
+      description: Missing, unknown or forbidden authentication token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "missing enrollment"
+
+    NotFound:
+      description: |-
+        The silo entry does not exist, or it belongs to another owner.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "silo entry not found"
+
+    Conflict:
+      description: |-
+        The silo entry has no open onboarding (run the **Start approval**
+        step of the registration workflow first), or the onboarding is
+        no longer pending because it was approved or rejected.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "no open approval for this silo entry, run gov-nz.approval.start first"
+
+    InternalServerError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "fetching silo entry"
+
+  securitySchemes:
+    InvopopAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |-
+        Authenticate using the enrollment token of the workspace that
+        enrolled the New Zealand app, in the `Bearer` scheme.
+
+        Example: `Authorization: Bearer <token>`
