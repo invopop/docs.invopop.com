@@ -425,6 +425,10 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/ro-efactura-receiving.mdx` | `ro/composers/guide-efactura-receiving.mdx` |
 | `faq/slovakia.mdx` | `sk/composers/page-faq.mdx` |
 | `compliance/slovakia.mdx` | `sk/composers/page-compliance.mdx` |
+| `apps/slovakia.mdx` | `sk/composers/app-efaktura.mdx` |
+| `guides/sk-efaktura.mdx` | `sk/composers/guide-efaktura-invoicing.mdx` |
+| `guides/sk-efaktura-supplier.mdx` | `sk/composers/guide-efaktura-supplier.mdx` |
+| `guides/sk-efaktura-receiving.mdx` | `sk/composers/guide-efaktura-receiving.mdx` |
 | `faq/saudi-arabia.mdx` | `sa/composers/page-faq.mdx` |
 | `apps/saudi-arabia.mdx` | `sa/composers/app-zatca.mdx` |
 | `guides/sa-zatca-clearance-reporting.mdx` | `sa/composers/guide-zatca-invoicing.mdx` |
