@@ -1,0 +1,212 @@
+---
+title: "eFaktúra supplier registration guide"
+sidebarTitle: "Supplier registration"
+description: Register Slovak parties for eFaktúra so they can send and receive e-invoices over Peppol.
+---
+
+import RegisterWorkflow, { skEfakturaRegisterWorkflow } from '/snippets/workflows/sk/efaktura-register.mdx';
+import UnregisterWorkflow, { skEfakturaUnregisterWorkflow } from '/snippets/workflows/sk/efaktura-unregister.mdx';
+import Supplier from '/snippets/parties/sk/supplier.mdx';
+import SlovakiaResources from '/snippets/tables/slovakia-resources.mdx';
+import FAQ from '/snippets/faqs/sk/composers/guide-efaktura-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+**eFaktúra** is Slovakia's e-invoicing system. Slovak companies exchange invoices over the [Peppol](/guides/peppol) network, through a certified provider (a *digital postman*), and that provider also reports a copy of each invoice's tax data to the Financial Administration (*Finančná správa*, FS SR).
+
+Before Invopop can act for a Slovak company, the company has to tell FS SR that Invopop is its provider. It does this once, on the FS SR portal. FS SR then sends Invopop a **verification token** for the company, and Invopop uses it to publish the company in the Slovak address book, so other providers can find it.
+
+The registration workflow handles this for you. It creates a short onboarding link for the company, waits until the company has selected Invopop on the FS SR portal, and then registers it on Peppol.
+
+Once a supplier is registered, continue with the companion guides: [eFaktúra issuing invoices](/guides/sk-efaktura) and [eFaktúra receiving invoices](/guides/sk-efaktura-receiving).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Verification token** | Test token generated at [overtoken.sk](https://www.overtoken.sk/generate) | Sent by FS SR after the company selects Invopop on its portal |
+| **Peppol** | Peppol test network | Peppol production network |
+
+<Warning>
+  Slovakia is available in **sandbox** workspaces only for now. Registering a party in a live workspace fails until live registration opens.
+</Warning>
+
+## How registration works
+
+Registration uses two apps that work together:
+
+- The **Slovakia app** handles everything specific to Slovakia: the onboarding link, the terms of service, and the verification token from FS SR.
+- The **Peppol app** registers the company on the Peppol network and in the Slovak address book, using the token the Slovakia app received.
+
+| Step | What happens |
+|---|---|
+| 1. Start the registration | The workflow adds the company's Peppol address (`0245` followed by its tax ID) and an onboarding link to the party. |
+| 2. The company completes the onboarding | Someone from the company opens the link, fills in an email, accepts the terms and selects Invopop as its provider on the FS SR portal. |
+| 3. FS SR confirms the selection | FS SR sends Invopop the company's verification token. Nobody needs to do anything here. |
+| 4. Invopop registers the company | The workflow continues on its own and registers the company on Peppol. The party ends in the `registered` state. |
+
+## Prerequisites
+
+- **The party's details**: the legal name, the **DIČ** (10-digit Slovak tax identification number, in the GOBL `tax_id.code`) and a Slovak address.
+- **Someone at the company who can log in to the FS SR portal**: selecting a provider needs the company's account in its Personal Internet Zone (OIZ). In sandbox, a test token replaces this step.
+
+<Info>
+  A registered party starts receiving documents right away, so set up reception first: follow the [receiving guide's setup](/guides/sk-efaktura-receiving#setup) to create the receive workflow and select it in the Peppol app, then come back here.
+</Info>
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+<Step title="Connect the Slovakia and Peppol apps">
+1. Navigate to **Configuration** → **Apps**
+2. Find **Slovakia** in the app discovery list and click **Connect**
+3. Find **Peppol** in the list and click **Connect**, if it isn't connected yet
+
+<Frame caption="Connect the Slovakia app">
+  <img src="/assets/guides/sk-efaktura-connect-app.png" alt="The Slovakia app in the list of apps" />
+</Frame>
+</Step>
+
+<Step title="Create the registration workflow">
+<Card iconType="duotone" title="Slovakia register party workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=sk-register" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={skEfakturaRegisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <RegisterWorkflow />
+  </Tab>
+</Tabs>
+</Step>
+</Steps>
+
+<Tip>
+  If a company will only **send** invoices through Invopop, and receive them through another provider, enable **Sending only** on the **Register party with eFaktúra** step, and on the **Register party on Peppol** step. The registration then doesn't wait for the FS SR confirmation, and the company isn't published as a receiver. FS SR still recommends selecting a provider on its portal.
+</Tip>
+
+## Register a supplier
+
+<Steps>
+<Step title="Upload the party">
+Create a silo entry with the party's details. The example below shows the fields a Slovak party carries:
+
+<Supplier />
+</Step>
+
+<Step title="Run the registration workflow">
+Run the registration workflow on the party's silo entry, from the Console or [via the API](/api-ref/transform/jobs/create-a-job-post). The workflow prepares the onboarding link and then waits at the **Wait for eFaktúra registration** step until the company has completed it.
+</Step>
+
+<Step title="Share the onboarding link">
+The workflow adds a public onboarding link to the party's silo entry. Open the party in the Console, copy the link from the **Meta** tab and send it to the company.
+
+<Frame caption="The onboarding link on the party">
+  <img src="/assets/guides/sk-efaktura-onboarding-link.png" alt="The onboarding link in the Meta tab of the party" />
+</Frame>
+</Step>
+
+<Step title="The company completes the onboarding">
+The link opens a short wizard, in English. The company:
+
+1. Checks its name and tax ID, and fills in an email for notices about the terms of service.
+2. Reads and accepts the terms of service.
+3. Selects Invopop as its provider on the FS SR portal, following the instructions on screen (see [Select Invopop on the FS SR portal](#select-invopop-on-the-fs-sr-portal)).
+4. Checks its details and confirms.
+
+<Frame caption="The onboarding wizard">
+  <img src="/assets/guides/sk-efaktura-wizard-start.png" alt="The first page of the onboarding wizard" />
+</Frame>
+
+The company can confirm before FS SR has confirmed the provider selection. The registration simply waits for it.
+</Step>
+
+<Step title="Wait for registration to complete">
+As soon as FS SR sends the company's verification token, the workflow resumes on its own and registers the company on Peppol. The party ends in the `registered` state, with its `0245` Peppol address in its `inboxes`.
+
+<Frame caption="A registered Slovak party">
+  <img src="/assets/guides/sk-efaktura-registered-party.png" alt="A registered party with its 0245 Peppol ID in the Meta tab" />
+</Frame>
+</Step>
+</Steps>
+
+### Select Invopop on the FS SR portal
+
+This is the step that gives Invopop permission to act for the company. The company does it itself, once:
+
+1. Open the [application for selecting a certified delivery service provider](https://vpds.financnasprava.sk/).
+2. Find Invopop in the list of certified providers, and press **Výber**.
+3. Log in with the company's Personal Internet Zone (OIZ) account, through slovensko.sk or with a login and password.
+4. Select the company, fill in its email and phone, allow its details to be sent to Invopop, and confirm.
+
+FS SR then sends the verification token to Invopop. In a live workspace, the onboarding wizard shows the same instructions on its provider step.
+
+### Generate a test token in sandbox
+
+In a sandbox workspace no FS SR portal confirms the registration, so the provider step asks for a test token instead of showing the portal instructions. Generate the token yourself and paste it there:
+
+1. Open the test tools at [overtoken.sk/generate](https://www.overtoken.sk/generate).
+2. Go to the **Vygenerovať samostatný verifikačný token (údaj)** section (generate a standalone verification token).
+3. In **DIČ poskytovateľa služby** (the provider's tax ID), enter Invopop's: `ESB85905495`.
+4. In **DIČ subjektu** (the company's tax ID), enter the party's 10-digit DIČ, the same `tax_id.code` as on the party, for example `2120345678`.
+5. Press **Vygenerovať verifikačný token (údaj)** and copy the token.
+6. In the onboarding wizard, paste the token into **Verification token** on the provider step, and press **Save token**.
+
+<Frame caption="Generating a test token on overtoken.sk">
+  <img src="/assets/guides/sk-efaktura-overtoken.png" alt="The standalone verification token form on overtoken.sk" />
+</Frame>
+
+<Frame caption="Pasting the test token in the onboarding wizard">
+  <img src="/assets/guides/sk-efaktura-wizard-provider-sandbox.png" alt="The sandbox provider step with the verification token field" />
+</Frame>
+
+<Warning>
+  Test tokens only work in sandbox. A test token is tied to the two tax IDs you entered, so generate a new one for each party.
+</Warning>
+
+## Unregister a supplier
+
+To offboard a party, create the unregister workflow and run it on the party's silo entry. It removes the party from Peppol and the Slovak address book first, then forgets its verification token and onboarding link.
+
+<Card iconType="duotone" title="Slovakia unregister party workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=sk-unregister" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={skEfakturaUnregisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <UnregisterWorkflow />
+  </Tab>
+</Tabs>
+
+<Warning>
+  An unregistered party can no longer send or receive e-invoices through Invopop. To register it again, run the registration workflow again: the company goes through the onboarding once more.
+</Warning>
+
+At this point, you're ready to start sending invoices on behalf of the supplier. Head over to the [eFaktúra issuing invoices guide](/guides/sk-efaktura) to continue.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Slovakia FAQ](/faq/slovakia) section
+
+---
+
+<SlovakiaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Slovakia →
+</Card>
