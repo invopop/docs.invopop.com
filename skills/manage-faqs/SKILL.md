@@ -67,7 +67,7 @@ The country scope only populates a task if the corresponding country-level flow 
 | Country | ISO | Regimes |
 |---|---|---|
 | Argentina | ar | `arca` |
-| Australia | au | (country scope only; Peppol with PINT A-NZ) |
+| Australia | au | (country scope only; Peppol with PINT A-NZ, also uses `peppol`) |
 | Belgium | be | (uses `peppol` only) |
 | Brazil | br | `nfe`, `nfse` |
 | Colombia | co | `dian` |
@@ -85,7 +85,7 @@ The country scope only populates a task if the corresponding country-level flow 
 | Italy | it | `sdi`, `ticket` |
 | Malaysia | my | (country scope only; MyInvois clearance) |
 | Mexico | mx | `sat` |
-| New Zealand | nz | `peppol` (Peppol PINT A-NZ through the New Zealand app) |
+| New Zealand | nz | (country scope only; Peppol with PINT A-NZ, also uses `peppol`) |
 | Norway | no | (uses `peppol` only) |
 | Poland | pl | `ksef` |
 | Portugal | pt | `at` |
@@ -103,7 +103,6 @@ Folder slugs are lowercase; subheadings in composers use the canonical brand spe
 | `finvoice` | Finvoice |
 | `nemhandel` | NemHandel |
 | `peppol` | Peppol |
-| `peppol` (nz) | Peppol PINT A-NZ |
 | `nfe` | NF-e |
 | `nfse` | NFS-e |
 | `verifactu` | VERI*FACTU |
@@ -319,6 +318,11 @@ For single-regime countries, country-level operations or tech content goes into 
 | `apps/argentina.mdx` | `ar/composers/app-arca.mdx` |
 | `guides/ar-arca-invoices.mdx` | `ar/composers/guide-arca-invoicing.mdx` |
 | `guides/ar-arca-suppliers.mdx` | `ar/composers/guide-arca-supplier.mdx` |
+| `faq/australia.mdx` | `au/composers/page-faq.mdx` |
+| `compliance/australia.mdx` | `au/composers/page-compliance.mdx` |
+| `guides/au-registration.mdx` | `au/composers/guide-peppol-supplier.mdx` |
+| `guides/au-invoicing.mdx` | `au/composers/guide-peppol-invoicing.mdx` |
+| `guides/au-receiving.mdx` | `au/composers/guide-peppol-receiving.mdx` |
 | `faq/belgium.mdx` | `be/composers/page-faq.mdx` |
 | `compliance/belgium.mdx` | `be/composers/page-compliance.mdx` |
 | `guides/be-peppol.mdx` | `be/composers/guide-peppol-invoicing.mdx` |
@@ -407,8 +411,9 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/mx-sat-supplier.mdx` | `mx/composers/guide-sat-supplier.mdx` |
 | `faq/new-zealand.mdx` | `nz/composers/page-faq.mdx` |
 | `compliance/new-zealand.mdx` | `nz/composers/page-compliance.mdx` |
-| `guides/nz-peppol-invoicing.mdx` | `nz/composers/guide-peppol-invoicing.mdx` |
-| `guides/nz-peppol-registration.mdx` | `nz/composers/guide-peppol-supplier.mdx` |
+| `guides/nz-registration.mdx` | `nz/composers/guide-peppol-supplier.mdx` |
+| `guides/nz-invoicing.mdx` | `nz/composers/guide-peppol-invoicing.mdx` |
+| `guides/nz-receiving.mdx` | `nz/composers/guide-peppol-receiving.mdx` |
 | `faq/norway.mdx` | `no/composers/page-faq.mdx` |
 | `compliance/norway.mdx` | `no/composers/page-compliance.mdx` |
 | `guides/no-peppol.mdx` | `no/composers/guide-peppol-invoicing.mdx` |

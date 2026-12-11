@@ -1,24 +1,59 @@
-import StandardMin from '/snippets/invoices/nz/peppol-standard.min.mdx';
-import Standard from '/snippets/invoices/nz/peppol-standard.mdx';
-import CreditNoteMin from '/snippets/invoices/nz/peppol-credit-note.min.mdx';
-import CreditNote from '/snippets/invoices/nz/peppol-credit-note.mdx';
+import InvoiceMin from '/snippets/invoices/nz/invoice.min.mdx';
+import Invoice from '/snippets/invoices/nz/invoice.mdx';
+import CreditNoteMin from '/snippets/invoices/nz/credit-note.min.mdx';
+import CreditNote from '/snippets/invoices/nz/credit-note.mdx';
+import SelfBilledMin from '/snippets/invoices/nz/self-billed.min.mdx';
+import SelfBilled from '/snippets/invoices/nz/self-billed.mdx';
 
 <AccordionGroup>
-  <Accordion title="Standard B2B invoice">
-    An invoice between two New Zealand businesses, with 15% GST. The [`peppol-pint-v1`](https://docs.gobl.org/addons/peppol-pint-v1) addon applies the PINT A-NZ rules, the NZBN is the legal entity ID of each party (scheme `0088`), and `ordering.code` carries the purchase order reference.
+	<Accordion title="Example invoice">
 
-    <CodeGroup>
-      <StandardMin />
-      <Standard />
-    </CodeGroup>
-  </Accordion>
+		In this example, a New Zealand supplier invoices another New Zealand business over Peppol.
 
-  <Accordion title="Credit note">
-    A credit note that corrects part of the standard invoice. The `preceding` field references the original invoice.
+		Notice:
 
-    <CodeGroup>
-      <CreditNoteMin />
-      <CreditNote />
-    </CodeGroup>
-  </Accordion>
+		- the `$addons` field is set to `peppol-pint-v1`, which applies the PINT A-NZ rules on top of EN 16931,
+		- both parties carry a `peppol` inbox with scheme `0088` and their NZBN as the code, and the NZBN as their legal identity; build adds the matching Peppol endpoint,
+		- every tax combo sets its `key`: `standard` for the 15% GST rate (category `S`), and `zero` with a `0%` percent for a zero-rated supply (category `Z`),
+		- the `ordering.code` carries the purchase order reference, since PINT A-NZ requires a buyer reference or a purchase order reference, and,
+		- there are no calculations in some fields; these will be made automatically when uploading.
+
+		<CodeGroup>
+			<InvoiceMin />
+			<Invoice />
+		</CodeGroup>
+	</Accordion>
+
+	<Accordion title="Example credit note">
+
+		In this example, the supplier issues a credit note that corrects part of a previous invoice.
+
+		Notice:
+
+		- the `type` is set to `credit-note`, which becomes a PINT A-NZ credit note,
+		- the `preceding` array references the original invoice by its `series`, `code` and `issue_date`, with a `reason`, and,
+		- the same send workflow generates and sends it.
+
+		<CodeGroup>
+			<CreditNoteMin />
+			<CreditNote />
+		</CodeGroup>
+	</Accordion>
+
+	<Accordion title="Example self-billed invoice (buyer-created tax invoice)">
+
+		In this example, the buyer issues a buyer-created tax invoice on behalf of its supplier.
+
+		Notice:
+
+		- the `$tags` field is set to `self-billed`,
+		- the supplier is still the party that supplies the goods, and the customer is the buyer that issues the invoice, and,
+		- the send workflow must generate the `pint-aunz-self-billed-invoice-v1` document type instead of `pint-aunz-invoice-v1`.
+
+		<CodeGroup>
+			<SelfBilledMin />
+			<SelfBilled />
+		</CodeGroup>
+	</Accordion>
+
 </AccordionGroup>
