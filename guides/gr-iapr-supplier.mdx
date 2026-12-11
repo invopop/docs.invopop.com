@@ -4,66 +4,25 @@ sidebarTitle: "Supplier registration"
 description: Register suppliers with ILYDA to issue invoices through the Greek IAPR's myDATA platform.
 ---
 
+import Supplier from '/snippets/parties/gr/supplier.mdx';
 import GreeceResources from '/snippets/tables/greece-resources.mdx';
 import FAQ from '/snippets/faqs/gr/composers/guide-mydata-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+import RegisterWorkflow, { grIaprRegisterWorkflow } from '/snippets/workflows/gr/iapr-register.mdx';
 
 ## Introduction
 
-The myDATA (My Digital Accounting and Tax Application) platform is Greece’s standardized electronic invoicing and bookkeeping system, managed by the Independent Authority for Public Revenue (IAPR). Invopop has partnered with [ILYDA](https://ilyda.gr) to issue invoices in Greece, and each supplier must be registered with ILYDA before they can issue invoices.
+The myDATA (My Digital Accounting and Tax Application) platform is Greece's standardized electronic invoicing and bookkeeping system, managed by the Independent Authority for Public Revenue (IAPR). Invopop has partnered with [ILYDA](https://ilyda.gr), an IAPR-certified e-invoicing provider, to issue invoices in Greece. Each supplier must be registered with ILYDA once before Invopop can issue invoices on their behalf.
+
+Registration is self-service. You upload the supplier's party and run a registration workflow on it, which publishes a signing link. The supplier's legal representative opens the link, completes the company's details, accepts the terms, and signs the service provision contract with ILYDA. ILYDA then reviews the signed contract and enables the supplier, and the workflow completes. Platforms that want to keep the supplier inside their own interface can use the [API](#register-through-the-api) instead of the link.
 
 In this guide you'll learn how to register a supplier using the [ILYDA Greece app](/apps/ilyda-greece). Once a supplier is registered, continue with the companion guide: [Greece: Issuing invoices](/guides/gr-iapr).
 
 | - | Sandbox | Live |
 |---|---|---|
-| **Supplier** | Must use test supplier with tax ID `177472438` | Real supplier registration required |
+| **Supplier** | Any test supplier with a Greek tax ID. Invoices can also use the pre-enabled test supplier `177472438`. | A real supplier that has authorized ILYDA in TAXIS |
+| **Approval** | Automatic, as soon as the registration is sent | Reviewed and enabled by ILYDA |
 | **Environment** | myDATA test | myDATA production |
-
-## Prerequisites
-
-To register a supplier in Greece, you will need:
-
-- Supplier details, including:
-  - company name,
-  - business activity,
-  - VAT number (ΑΦΜ),
-  - tax office (ΔΟΥ),
-  - full address,
-  - phone number and email address, and,
-  - legal representative name.
-- Access to the supplier's [myTaxisnet](https://www1.gsis.gr/taxisnet/mytaxisnet) account to authorize ILYDA as their e-invoicing provider.
-
-## Setup
-
-Follow these instructions in the [Invopop Console](https://console.invopop.com):
-
-<Steps>
-
-<Step title="Connect ILYDA Greece App">
-
-  1. Navigate to **Configuration** → **Apps**.
-  2. Find **ILYDA Greece** in the app discovery list.
-  3. Click **Connect** to activate.
-
-<Frame>
-  <img src="/assets/guides/gr-iapr-app.png" width="400" alt="ILYDA Greece App" />
-</Frame>
-
-<Info>
-The ILYDA Greece app will send your invoices to the appropriate environment based on whether your current workspace is Sandbox or Live.
-</Info>
-
-</Step>
-
-</Steps>
-
-## Register a supplier
-
-<Info>
-  Supplier registration is only possible in production. In the sandbox environment, your invoices must use a supplier with the tax ID code set to `177472438` which is the TIN of the test supplier pre-enabled in that environment.
-</Info>
-
-Invopop has partnered with [ILYDA](https://ilyda.gr) to issue invoices in Greece. Each supplier must be registered with ILYDA before they can issue invoices. The registration process involves providing your company details, authorizing ILYDA as your electronic invoicing provider in TAXIS, and signing a service agreement.
-
 
 <Info>
 Greek regulation does not allow two myDATA providers to operate simultaneously for the same VAT number. If a supplier currently uses a different provider, they must switch to ILYDA before issuing invoices through Invopop. Switching providers is allowed; the restriction only applies to simultaneous use. See the [Greece FAQ](/faq/greece) for more details.
@@ -72,6 +31,106 @@ Greek regulation does not allow two myDATA providers to operate simultaneously f
 <Warning>
 All communication with ILYDA must go through Invopop. Neither you nor the supplier should contact ILYDA directly at any point during or after the onboarding process. Direct contact can lead to confusion, billing issues, and delays. Always send any questions, documents, or requests to [support@invopop.com](mailto:support@invopop.com).
 </Warning>
+
+## Prerequisites
+
+To register a supplier in Greece, you need:
+
+- **The ILYDA Greece app** connected to your workspace (see [Setup](#setup)).
+- **The supplier's company details**, uploaded as a GOBL party (see [Supplier details](#supplier-details)).
+- **The supplier's Greek details**: business activity, tax office (ΔΟΥ), the date they authorized ILYDA in TAXIS, and the document types they issue. The supplier enters these on the signing page, or your platform sends them through the API.
+- **Access to the supplier's [myTaxisnet](https://www1.gsis.gr/taxisnet/mytaxisnet) account**, to authorize ILYDA as their e-invoicing provider. Not needed in sandbox.
+
+## Supplier details
+
+The registration takes its data from the supplier's party, a GOBL `org/party` you upload to the silo, and from a few Greek details that aren't part of the party.
+
+### Party
+
+<Accordion title="Example of a Greek supplier" defaultOpen="true">
+  Key points to note:
+  * The `tax_id` uses the `EL` country code and the supplier's 9-digit ΑΦΜ as `code`. The register step refuses any party without one.
+  * The first entry in `people` is the **legal representative**, who signs the contract on the company's behalf. Give both `given` and `surname`.
+  * The first entry in `addresses`, `telephones` and `emails` is the one printed on the contract.
+
+  <Supplier />
+</Accordion>
+
+The name, street, number, locality, telephone, email and legal representative are all required for the contract. Only the tax ID has to be there when you upload the party: the supplier can complete or correct everything else on the signing page, and their changes are saved to the party.
+
+### Greek details
+
+The supplier enters these on the signing page, or your platform sends them with [`PUT /details`](/api-ref/apps/ilyda/details-save).
+
+| Detail | API field | Required |
+|---|---|---|
+| Business activity | `business_activity` | Yes |
+| Tax office (ΔΟΥ) | `tax_office` | Yes |
+| Date of TAXIS authorization | `taxis_authorized_on` | Yes, `DD/MM/YYYY` |
+| Document types | `document_types` | Any of `b2b`, `b2g`, `b2c` |
+| ISP name | `isp_name` | Only with B2C |
+| ISP contract number | `isp_contract_number` | Only with B2C |
+| ISP contract date | `isp_contract_date` | Only with B2C, `DD/MM/YYYY` |
+
+The document types are:
+
+- **B2B**: invoices issued to private sector businesses.
+- **B2G**: invoices issued to public sector entities.
+- **B2C**: documents issued for individual retail sales.
+
+Greek regulation requires suppliers that issue B2C retail documents to have a backup internet service provider (ISP), to ensure uninterrupted connectivity with the e-invoicing platform. When the supplier chooses B2C, the three ISP details become required and the contract includes an ISP section.
+
+## Setup
+
+Follow these instructions in the [Invopop Console](https://console.invopop.com):
+
+<Steps>
+
+<Step title="Connect the ILYDA Greece app">
+
+  1. Navigate to **Configuration** → **Apps**.
+  2. Find **ILYDA Greece** in the app discovery list.
+  3. Click **Connect** to activate.
+
+<Frame>
+  <img src="/assets/guides/gr-iapr-app.png" width="400" alt="ILYDA Greece app" />
+</Frame>
+
+<Info>
+The ILYDA Greece app works against the myDATA test or production environment depending on whether your current workspace is Sandbox or Live.
+</Info>
+
+</Step>
+
+<Step title="Create the registration workflow">
+
+The registration workflow opens the supplier's registration, waits until ILYDA decides on it, and sets the party's state on the way, so you can see which suppliers are still waiting and which are registered.
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={grIaprRegisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <RegisterWorkflow />
+  </Tab>
+</Tabs>
+
+The two ILYDA steps do the following:
+
+- **Register supplier with ILYDA** (`ilyda.register`) checks the party has a Greek tax ID, opens the registration, and publishes the signing link under the `approval-link` key of the entry's meta. Running it again on the same entry keeps the open registration.
+- **Wait for ILYDA approval** (`ilyda.wait.approval`) pauses the job until the registration is decided. It completes when ILYDA enables the supplier, and fails with ILYDA's reason if the registration is rejected. See [Tracking a registration](#tracking-a-registration).
+
+</Step>
+
+</Steps>
+
+## Register a supplier
+
+<Info>
+  In sandbox, you can run the whole registration with your own test suppliers. A sandbox registration is approved as soon as it is sent, so no ILYDA review takes place and no email is sent.
+</Info>
 
 <Steps>
 
@@ -85,53 +144,112 @@ The supplier must authorize ILYDA as their e-invoicing provider in TAXIS:
 4. Click **New** ("Νέα").
 5. Enter ILYDA's VAT number: `094359854` and submit the authorization.
 
-Take note of the date the authorization was submitted — you will need it in the next step.
+Take note of the date the authorization was submitted: the supplier enters it as the **Date of TAXIS authorization**.
+
+<Info>You can skip this step in sandbox.</Info>
 
 </Step>
 
-<Step title="Send the supplier's details to Invopop">
+<Step title="Upload the supplier party">
 
-Contact [support@invopop.com](mailto:support@invopop.com) with the following information about the supplier you want to register:
-
-- **Company name**
-- **Business activity**
-- **VAT number** (ΑΦΜ)
-- **Tax office** (ΔΟΥ)
-- **Full address**
-- **Phone number**
-- **Email address**
-- **Legal representative name**
-- **TAXIS authorization date** (from step 1)
-
-Also specify which document types the supplier needs to issue:
-
-- **B2B**: invoices issued to private sector businesses.
-- **B2G**: invoices issued to public sector entities.
-- **B2C**: documents issued for individual retail sales.
-
-If the supplier issues B2C retail sales documents, Greek regulation requires them to have a backup internet service provider (ISP) to ensure uninterrupted connectivity with the e-invoicing platform. You must also provide:
-
-- **ISP provider name**
-- **Contract number**
-- **Contract date**
+In the Console, go to **Parties** → **Suppliers** and click <kbd>+ New Supplier</kbd>, or [upload the party to the silo](/api-ref/silo/entries/create-an-entry-put) through the API, with the [party details](#party). The Greek tax ID is required; the supplier can complete the rest on the signing page.
 
 </Step>
 
-<Step title="Sign the service agreement">
+<Step title="Run the registration workflow">
 
-Invopop will prepare a pre-filled service provision contract with ILYDA based on the details provided in step 2. We can send the contract directly to the supplier or to you as the integrator — let us know your preference. The supplier will have to review the contract, sign it, and return the signed copy to us.
+Run the **ILYDA supplier registration** workflow on the party: in the Console, open the party, click **Select Workflow**, pick the workflow and click **Run Workflow**; or [create a job](/api-ref/transform/jobs/create-a-job-post) with the party's silo entry ID and the workflow ID.
+
+The job runs **Register supplier with ILYDA**, then stays queued on **Wait for ILYDA approval** until the registration is decided. The party's state is `processing` in the meantime.
+
+If the signing link isn't published, check the job for the reason. A supplier whose tax ID isn't Greek, or has no code, can't be registered.
 
 </Step>
 
-<Step title="Confirm and go live">
+<Step title="Send the signing link to the supplier">
 
-Once Invopop receives the signed contract, we will complete the onboarding as soon as possible and notify you when the supplier is active and ready to issue invoices.
+The register step publishes the signing link as the `link_url` of the `approval-link` meta entry. In the Console, open the party and find it in the **Meta** tab of the right sidebar. Through the API, [fetch the entry](/api-ref/silo/entries/fetch-an-entry) and read its `meta`.
+
+<Accordion title="Example approval-link meta entry">
+```json
+{
+  "src": "ilyda",
+  "key": "approval-link",
+  "link_url": "https://ilyda.invopop.com/register/OWNER_ID/SILO_ENTRY_ID?exp=...&sig=...",
+  "link_scope": "public"
+}
+```
+</Accordion>
+
+Send the link to the supplier's legal representative, or embed it in an `iframe` to keep them within your platform. The link expires after 32 days. If it expires, or the supplier needs a new one, run the registration workflow on the party again to publish a fresh link.
+
+</Step>
+
+<Step title="Supplier completes the registration">
+
+The link opens a short wizard, in English. The legal representative can leave and come back to the same link: it takes them to the first step they haven't finished.
+
+1. **Details**: check the details filled in from the party, complete anything missing, and pick the document types.
+2. **Terms and conditions**: read and accept the terms on behalf of the company.
+3. **Sign**: sign the contract online, with a drawn signature or their typed name, or download it, sign it with a digital certificate, and upload the signed PDF.
+4. **Check and send**: review the signed contract and send the registration. The page then shows **Sent to ILYDA**.
+
+If the supplier changes their details after accepting the terms or signing, they accept and sign again, so the contract always matches the details. Once the registration is sent, the details can't change until ILYDA has decided.
+
+</Step>
+
+<Step title="ILYDA reviews and enables the supplier">
+
+<Info>This step only happens in live workspaces.</Info>
+
+ILYDA receives an email with the supplier's details, the signed contract and a review link. They check the contract and press **Enable supplier**. The **Wait for ILYDA approval** step then completes, and the workflow sets the party's state to `registered`.
+
+If ILYDA asks for a correction, the step fails with their reason, and the supplier sees it the next time they open the link. See [Corrections and re-registration](#corrections-and-re-registration). If ILYDA finds a problem it can't fix through the form, it contacts [support@invopop.com](mailto:support@invopop.com), and we follow up with the supplier.
 
 </Step>
 
 </Steps>
 
-At this point, you're ready to start sending invoices on behalf of the supplier. Head over to the [myDATA issuing invoices guide](/guides/gr-iapr) to continue.
+At this point, you're ready to start sending invoices on behalf of the supplier. Don't send invoices for a supplier until its wait step has completed OK. Head over to the [myDATA issuing invoices guide](/guides/gr-iapr) to continue.
+
+## Register through the API
+
+Platforms that want to run the registration in their own interface can do every step of the signing page through the API (all endpoints under `/apps/ilyda/entry/{silo_entry_id}/`), so the supplier never needs the link. Upload the party and run the workflow first: the endpoints answer `409` until the register step has run on the entry.
+
+<Steps>
+  <Step title="Send the Greek details">
+    [`PUT /details`](/api-ref/apps/ilyda/details-save) saves the [Greek details](#greek-details). It answers `422`, naming each problem, when something is missing or badly formatted.
+  </Step>
+  <Step title="Show and accept the terms">
+    [`GET /terms`](/api-ref/apps/ilyda/terms-fetch) returns the terms as Markdown, for you to show the representative. [`POST /terms`](/api-ref/apps/ilyda/terms-accept) records their acceptance.
+  </Step>
+  <Step title="Sign the contract">
+    [`GET /agreement`](/api-ref/apps/ilyda/agreement-fetch) returns the contract as a PDF. [`POST /sign`](/api-ref/apps/ilyda/sign) signs it online, with a drawn signature or the representative's typed name. To use a contract signed outside Invopop instead, upload it with [`POST /agreement`](/api-ref/apps/ilyda/agreement-upload).
+  </Step>
+  <Step title="Send for review">
+    [`POST /confirm`](/api-ref/apps/ilyda/confirm) sends the registration to ILYDA and returns its `state`: `reviewing` in live, `approved` in sandbox.
+  </Step>
+</Steps>
+
+[`GET /status`](/api-ref/apps/ilyda/status) returns the registration's state at any point, with ILYDA's reason if it was rejected.
+
+## Tracking a registration
+
+The **Wait for ILYDA approval** step reports where the registration stands. The signing page and [`GET /status`](/api-ref/apps/ilyda/status) show the same state.
+
+| `state` | What the wait step does | What to do |
+|---|---|---|
+| <Badge color="yellow">pending</Badge> | Stays queued while the supplier completes their details and signs. | Wait. Follow up with the supplier if they haven't finished. |
+| <Badge color="blue">reviewing</Badge> | Stays queued while ILYDA reviews the registration. | Wait. ILYDA is notified by email and enables the supplier. |
+| <Badge color="green">approved</Badge> | Completes OK, and the workflow sets the party to `registered`. | The supplier is active. You can send invoices for them. |
+| <Badge color="red">rejected</Badge> | Fails with ILYDA's reason, and the party is set to `error`. | See [Corrections and re-registration](#corrections-and-re-registration). |
+| <Badge color="gray">canceled</Badge> | Fails, asking you to run the workflow again. | Run the registration workflow again to open a new registration. |
+
+## Corrections and re-registration
+
+- **ILYDA asks for a correction.** The workflow fails with ILYDA's reason. When the supplier opens the same link, they see the reason and click **Sign again**: the form opens, they fix their details, sign again and send. Run the workflow again on the party so a new wait step picks the registration up.
+- **The link expired, or the registration was canceled.** Run the workflow again on the same party. The register step opens a new registration and publishes a new link.
+- **Removing a supplier.** There is no unregister workflow. The supplier revokes ILYDA's authorization in myTaxisnet, and you notify [support@invopop.com](mailto:support@invopop.com) to complete the offboarding with ILYDA.
 
 ## FAQ
 
