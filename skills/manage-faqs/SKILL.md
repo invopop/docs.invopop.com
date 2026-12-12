@@ -9,7 +9,7 @@ FAQ snippets are organized as a `country / scope / task` grid. **Leaves** hold t
 
 ## Axes
 
-- **Country** — ISO-2 lowercase: `ar`, `au`, `be`, `br`, `co`, `de`, `dk`, `es`, `fi`, `fr`, `gr`, `it`, `mx`, `no`, `pl`, `pt`, `sa`. Plus `peppol`, a top-level pseudo-country (see below).
+- **Country** — ISO-2 lowercase: `ar`, `au`, `be`, `br`, `co`, `de`, `dk`, `es`, `fi`, `fr`, `gr`, `it`, `mx`, `no`, `nz`, `pl`, `pt`, `sa`. Plus `peppol`, a top-level pseudo-country (see below).
 - **Scope** — `country` (cross-regime, country-level answers) or one regime from the manifest.
 - **Task** — `invoicing`, `supplier`, `receiving`, `reporting`. Populate only the tasks that genuinely apply to the scope. Plus `compliance` as a special scope-wide file (see below).
 
@@ -85,6 +85,7 @@ The country scope only populates a task if the corresponding country-level flow 
 | Italy | it | `sdi`, `ticket` |
 | Malaysia | my | (country scope only; MyInvois clearance) |
 | Mexico | mx | `sat` |
+| New Zealand | nz | (country scope only; Peppol with PINT A-NZ, also uses `peppol`) |
 | Norway | no | (uses `peppol` only) |
 | Poland | pl | `ksef` |
 | Portugal | pt | `at` |
@@ -408,6 +409,11 @@ For single-regime countries, country-level operations or tech content goes into 
 | `apps/sat-mexico.mdx` | `mx/composers/app-sat.mdx` |
 | `guides/mx-sat-issuing.mdx` | `mx/composers/guide-sat-invoicing.mdx` |
 | `guides/mx-sat-supplier.mdx` | `mx/composers/guide-sat-supplier.mdx` |
+| `faq/new-zealand.mdx` | `nz/composers/page-faq.mdx` |
+| `compliance/new-zealand.mdx` | `nz/composers/page-compliance.mdx` |
+| `guides/nz-registration.mdx` | `nz/composers/guide-peppol-supplier.mdx` |
+| `guides/nz-invoicing.mdx` | `nz/composers/guide-peppol-invoicing.mdx` |
+| `guides/nz-receiving.mdx` | `nz/composers/guide-peppol-receiving.mdx` |
 | `faq/norway.mdx` | `no/composers/page-faq.mdx` |
 | `compliance/norway.mdx` | `no/composers/page-compliance.mdx` |
 | `guides/no-peppol.mdx` | `no/composers/guide-peppol-invoicing.mdx` |

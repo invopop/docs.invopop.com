@@ -1,0 +1,160 @@
+---
+title: "New Zealand supplier registration guide"
+sidebarTitle: "Supplier registration"
+description: Approve a New Zealand supplier, check its NZBN and register it on Peppol for PINT A-NZ.
+---
+
+import NewZealandResources from '/snippets/tables/new-zealand-resources.mdx';
+import Supplier from '/snippets/parties/nz/supplier.mdx';
+import RegisterWorkflow, { nzRegisterWorkflow } from '/snippets/workflows/nz/register.mdx';
+import UnregisterWorkflow, { nzUnregisterWorkflow } from '/snippets/workflows/nz/unregister.mdx';
+import FAQ from '/snippets/faqs/nz/composers/guide-peppol-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+New Zealand businesses send and receive e-invoices over the [Peppol](/apps/peppol) network, in the **PINT A-NZ** format. Before a supplier can do so through Invopop, Invopop must verify its identity on the [NZBN Register](https://www.nzbn.govt.nz/), the public register of New Zealand Business Numbers (NZBN).
+
+Sandbox workspaces can choose between the `simulation` and `developer` registration modes, in the `mode` of the **Register party** step's configuration. Simulation runs the same checks as live: the NZBN and the party name are checked against the public register. Developer accepts any valid NZBN, without the check. The table below shows the registration modes.
+
+| Mode | NZBN check | Environment |
+|---|---|---|
+| `simulation` | Yes | Sandbox |
+| `developer` | No | Sandbox |
+| `live` | Yes | Live |
+
+For issuing invoices, see the companion guide: [New Zealand issuing invoices guide](/guides/nz-invoicing). For receiving invoices, see [New Zealand receiving invoices guide](/guides/nz-receiving).
+
+<Info>In sandbox, set the configuration of the **Wait for approval** step to `{"response": "reject"}` to test a rejection.</Info>
+
+## NZBN and name check
+
+Before running the workflow, check your NZBN and registered name on the [NZBN Register](https://www.nzbn.govt.nz/). The **Register party** step looks up the NZBN on the register:
+
+- The entity must be **Registered**. A removed, closed or unknown NZBN fails the step.
+- The party name must match the **entity name** or one of the current **trading names** registered for the NZBN. Upper and lower case, and spaces at the start or end, are ignored.
+
+The step records the mode the supplier was registered under (`simulation`, `developer` or `live`) in the entry's **Meta** tab, under `registration-mode`.
+
+## Prerequisites
+
+- **A New Zealand tax ID** on the party (`tax_id.country` `NZ`), with the business's IRD or GST number.
+- **A Peppol inbox** on the party with scheme `0088` and the 13-digit NZBN as the code. Registration uses it as the supplier's Peppol ID, `0088:<NZBN>`.
+- **The registered business name**: the party name must match a name the NZBN Register holds for the NZBN (see [NZBN and name check](#nzbn-and-name-check)).
+- **The representative**: the person who acts for the business, with their first name, last name, role, an email address and a phone number, and a photo of their identity document, such as an ID card or a passport.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Connect the New Zealand app">
+    1. Navigate to **Configuration** → **Apps**.
+    2. Find **New Zealand** in the app discovery list.
+    3. Click **Connect** to activate.
+  </Step>
+  <Step title="Connect the Peppol app">
+    Follow the [Peppol guide](/guides/peppol) to connect and configure the Peppol app.
+  </Step>
+  <Step title="Configure the supplier registration workflow">
+    <Card iconType="duotone" title="New Zealand register party workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=nz-register" horizontal>
+      Add to my workspace →
+    </Card>
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={nzRegisterWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+        <RegisterWorkflow />
+      </Tab>
+    </Tabs>
+
+    The **Register party on Peppol** step runs in **Automatic** mode. For a New Zealand party, it registers two document groups: **Australia and New Zealand invoices** (the PINT A-NZ invoice and credit note) and **Australia and New Zealand self-billing** (the PINT A-NZ self-billed invoice and credit note). In **Manual** mode, tick those groups in the step's configuration.
+  </Step>
+</Steps>
+
+## Register a supplier
+
+<Steps>
+  <Step title="Upload the supplier">
+    In the left sidebar, go to the **Parties** section and click **Suppliers**. Click **+ New Supplier**, paste the example below and adapt it. Click <kbd>Build</kbd> to validate the document, then <kbd>Save</kbd>.
+
+    <Supplier />
+  </Step>
+  <Step title="Run the registration workflow">
+    Click <kbd>Select Workflow</kbd>, choose the **New Zealand register party** workflow and click <kbd>Run Workflow</kbd>. The state of the entry changes to <Badge color="yellow">Processing</Badge>. The **Start approval** step checks that the party has an NZ tax ID and a Peppol inbox with an NZBN, adds the Peppol endpoint and opens the onboarding.
+
+    The onboarding link appears in the entry's **Meta** tab, under `link`. Send it to the supplier's representative.
+  </Step>
+  <Step title="Complete the onboarding">
+    The representative follows the link and completes the [onboarding wizard](#the-onboarding-wizard).
+  </Step>
+  <Step title="Wait for the approval">
+    When Invopop approves the onboarding, the workflow continues. The **Wait for approval** step stores the approved party, countersigned by Invopop, as a new version of the entry. If the onboarding is rejected, the workflow fails with the reason.
+  </Step>
+  <Step title="Check the NZBN and register">
+    The **Register party** step checks the NZBN and the party name on the NZBN Register (see [NZBN and name check](#nzbn-and-name-check)). The **Register party on Peppol** step then registers the supplier on Peppol, and the state changes to <Badge color="green">Registered</Badge>.
+  </Step>
+</Steps>
+
+<Note>
+  An approval covers the party as it was when Invopop approved it. If the party changes after the approval, the **Register party** step fails with `details have changed since approving the party`. Run the [unregistration workflow](#unregister-a-supplier), then the registration workflow again, and the supplier completes a new onboarding. Running the registration workflow on a party that is already approved and unchanged skips the onboarding.
+</Note>
+
+## The onboarding wizard
+
+<Steps>
+  <Step title="Business details">
+    The representative checks the business name and fills in their first name, last name and role, and the business's email address and phone number. The values come from the party when it has them, and saving them updates the party. The party name must match the NZBN Register, so correct it here if needed.
+  </Step>
+  <Step title="General terms">
+    The representative reads and accepts the general terms and conditions. By accepting them, they state that they are authorised to act for the business.
+  </Step>
+  <Step title="Identity">
+    The representative uploads a photo of the front of their identity document, and of the back unless it is a passport, as PNG or JPEG files of up to 4 MB.
+  </Step>
+  <Step title="Confirm">
+    The representative confirms. Invopop reviews the onboarding, and the registration continues on its own once it is approved.
+  </Step>
+</Steps>
+
+## Unregister a supplier
+
+The unregistration workflow removes the supplier from Peppol, closes its registration in the New Zealand app, and removes Invopop's countersignature from the party.
+
+<Card iconType="duotone" title="New Zealand unregister party workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=nz-unregister" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={nzUnregisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <UnregisterWorkflow />
+  </Tab>
+</Tabs>
+
+At this point, you're ready to start sending invoices on behalf of the supplier. Head over to the [New Zealand issuing invoices guide](/guides/nz-invoicing) to continue.
+
+## FAQ
+
+<FAQ />
+
+More available in our [New Zealand FAQ](/faq/new-zealand) section
+
+---
+
+<NewZealandResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in New Zealand →
+</Card>
