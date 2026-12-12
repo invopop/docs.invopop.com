@@ -1,0 +1,197 @@
+---
+title: "Recording sales with EET 2.0"
+sidebarTitle: "Recording sales"
+description: Record payments taken in person in the Czech Republic with the Financial Administration's EET 2.0 service.
+---
+
+import RecordSaleWorkflow, { czEetSendWorkflow } from '/snippets/workflows/cz/eet-send.mdx';
+import ExampleAccordion from '/snippets/payments/cz/accordion.mdx';
+import CzechRepublicResources from '/snippets/tables/czech-republic-resources.mdx';
+import FAQ from '/snippets/faqs/cz/composers/guide-eet-invoicing.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+EET 2.0 (*evidence tržeb*) records sales; it is not e-invoicing. From **1 January 2027**, a business in the Czech Republic sends each payment it takes in person (cash, a card at the counter, a QR payment, a meal voucher) to the Financial Administration (*Finanční správa*) as a signed message, and the service answers with a confirmation code, the **POK** (*potvrzovací kód*). EET calls each of these payments a sale (*tržba*). The message holds no items, no VAT and no customer: only who took the money, where, on which till, the receipt number, the time and the amount.
+
+With the [Czech Republic app](/apps/czech-republic) you send one GOBL payment for each payment taken in person. The app signs it with the merchant's certificate, records it with EET, stamps the POK on the payment, and keeps the message and the service's reply on the entry. When the service doesn't answer, the app sends the sale again on its own.
+
+For onboarding merchants, see the companion guide: [EET supplier registration](/guides/cz-eet-registration).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Supplier** | No registration needed: every sale is signed with a shared test certificate | Registered supplier with its own CA EET certificate |
+| **Environment** | EET Playground, the Financial Administration's test service | EET production service |
+| **POK** | Test POK ending in `-ff`, with no legal effect | The POK of the recorded sale |
+
+## Prerequisites
+
+- **A registered supplier**, for live sales: follow the [EET supplier registration guide](/guides/cz-eet-registration) so Invopop keeps the merchant's CA EET certificate. Sandbox sales need no registration.
+- **The unit numbers** the merchant got in DIS+, the Financial Administration's portal, one for each premises (*evidenční jednotka*), and a name for each till or device that takes payments.
+- **The `cz-eet-v1` addon** declared in `$addons` on every payment.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+<Step title="Connect the Czech Republic app">
+  1. Navigate to **Configuration** → **Apps**
+  2. Find **Czech Republic** in the app discovery list
+  3. Click **Connect** to activate
+</Step>
+<Step title="Create the record sale workflow">
+<Card iconType="duotone" title="EET record sale workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=cz-eet-send" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={czEetSendWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Payment workflow](https://console.invopop.com/redirect/workflows/new?template=empty-payment) code view.
+
+    <RecordSaleWorkflow />
+  </Tab>
+</Tabs>
+</Step>
+</Steps>
+
+## Record a sale
+
+Send one payment of type `receipt` for every payment taken in person. EET records each payment, not each invoice: an invoice is refused. An advance and the final payment of an invoice are two payments, and money received another way, such as a bank transfer, is not recorded.
+
+This is where each part of the sale goes in the payment:
+
+| At the till | In the payment |
+|---|---|
+| The moment the money was received | `issue_date` and `issue_time`, with seconds, in **Prague local time** |
+| The receipt number | `series` and `code`. Joined with `/`, at most 25 letters, digits, spaces or `. , : ; / # - _` |
+| The premises | An identity in `ordering.identities` with the key `cz-eet-unit` and the unit number from DIS+ as its `code` |
+| The till or device | An identity in `ordering.identities` with the key `cz-eet-device`, and as its `code` up to 20 letters, digits, spaces or `. , : ; / # - _`. Each device in a premises needs its own |
+| The merchant | `supplier.tax_id`, with country `CZ` |
+| The amount received | `lines`, each with an `amount` |
+| How it was paid | `methods`, with a key such as `cash` or `card` |
+
+```json
+{
+    "$schema": "https://gobl.org/draft-0/bill/payment",
+    "$addons": ["cz-eet-v1"],
+    "series": "PRG",
+    "code": "000135",
+    "issue_date": "2026-12-01",
+    "issue_time": "10:15:00",
+    "supplier": {
+        "name": "Kavárna u Mostu s.r.o.",
+        "tax_id": { "country": "CZ", "code": "25596641" }
+    },
+    "ordering": {
+        "identities": [
+            { "key": "cz-eet-unit", "code": "303" },
+            { "key": "cz-eet-device", "code": "POS-1" }
+        ]
+    },
+    "lines": [{ "amount": "205.00" }],
+    "methods": [{ "key": "cash" }]
+}
+```
+
+The type, the currency and the total are filled in when you upload the payment. Amounts are in CZK. A payment in another currency needs an exchange rate to CZK.
+
+<Warning>
+  Take the issue time from the moment of the sale in Prague local time. A time taken from a server clock in another time zone records the sale at the wrong hour, and nothing flags it.
+</Warning>
+
+Upload the payment as a silo entry and run the record sale workflow on it, as the payment is taken. The law asks for the first attempt at the latest at the time of the sale, so don't collect payments and send them later in a batch.
+
+<Info>The recommended approach for running jobs is to perform two steps: first upload the document to the [silo](/api-ref/silo/entries/create-an-entry-put), then [create a job](/api-ref/transform/jobs/create-a-job-post).</Info>
+
+### What a recorded sale leaves on the entry
+
+When EET records the sale, the app stamps the POK on the payment's envelope:
+
+```json
+"stamps": [
+    {
+        "prv": "eet-pok",
+        "val": "9765cced-b373-4a13-bbdc-986a62bc3544-ff"
+    }
+]
+```
+
+It also shows the POK on the entry as the meta `eet-pok`, and the service's transaction ID as the meta `eet-transaction-id` when the service sends one. It adds two files to the entry: `eet-request.xml`, the signed message sent, and `eet-response.xml`, the service's reply.
+
+If the POK comes back but can't be stamped, the app keeps it and tries the stamp again, without sending the sale again. A POK from the Playground ends in `-ff`. The service can add warnings to a recorded sale, such as a tax ID that isn't the certificate's. The sale is still recorded and the POK is stamped.
+
+The app only takes a POK from a confirmation that the Financial Administration signed for the very message the app sent. Any other confirmation counts as no answer, and the sale is sent again. The app doesn't check the signer's certificate against the revocation lists of I.CA, the authority that issues it.
+
+In sandbox, every sale is signed with a shared test certificate. It belongs to a test identity, so the service adds warning 1 to sandbox sales: the tax ID isn't the certificate's. The sale is still recorded.
+
+### When the service doesn't answer
+
+The app waits 10 seconds for the service's answer. When the service doesn't answer, answers with a temporary error, or sends a confirmation the app can't trust, the step is queued and the app sends the sale again on its own, marked as a resend. The first resend goes 10 minutes later, and the wait doubles each time, up to 3 hours while the sale is less than 48 hours old and 12 hours after that. A sale that keeps failing is sent 21 times within its first 48 hours.
+
+The law asks for a sale that couldn't be sent at once to be sent within 48 hours of the sale, and the duty stays after that, so the app keeps trying. After 31 queued answers, about a week, the step fails with `attempts-exhausted`. The sale may be recorded already, if the service took a message whose answer never arrived, so check with the tax office before recording it again.
+
+### Running a payment again
+
+A payment that already has a POK is not sent again: the step answers SKIP.
+
+Once a sale was sent, its tax ID, premises, device, receipt number, time and total must not change, or the service could record it as a second sale. While the step is queued, a payment changed in one of those is refused with `sale-changed` and nothing is sent. A change to anything else, such as the payment method, goes out as the same sale.
+
+Running the workflow again after a failure sends the sale as a first attempt. The service treats messages with the same data as one sale, so an unchanged payment is not recorded twice. A payment refused with `sale-changed` goes out as a new sale if you run it again: check with the tax office whether the sale as first sent was recorded before you do.
+
+### When a sale is refused
+
+When the step fails, its code says what to do:
+
+| Code | What happened | What to do |
+|---|---|---|
+| `sale-invalid` | The payment breaks a rule of the `cz-eet-v1` addon, such as a type other than `receipt`, or a missing unit or issue time | Fix the payment and run the workflow again |
+| `envelope-invalid` | The entry isn't a signed payment, for example an invoice | Send a payment, and sign it before the step that records the sale |
+| `schema-invalid`, `encoding-invalid`, `tax-id-invalid`, `request-too-large`, `request-refused` | The service refused the message, or the message is over 12 kB and was not sent | Fix the payment; the message names the service's error |
+| `sale-changed` | The payment changed since it was first sent | See [Running a payment again](#running-a-payment-again) |
+| `supplier-not-registered` | Live: no certificate is kept for whoever records the sale | [Register the supplier](/guides/cz-eet-registration), then run the workflow again |
+| `certificate-expired` | Live: the kept certificate has expired | [Replace the certificate](/guides/cz-eet-registration#replacing-a-certificate), then run the workflow again |
+| `certificate-validity` | Live: the kept certificate isn't valid yet | Run the workflow again once the certificate's start date has passed |
+| `certificate-unreadable` | Live: the kept certificate can't be opened | [Replace the certificate](/guides/cz-eet-registration#replacing-a-certificate), then run the workflow again |
+| `certificate-rejected` | The service found the signature invalid, or the certificate not trusted, not valid or revoked. A certificate the service doesn't accept first shows here, at the supplier's first live sale | Live: [replace the certificate](/guides/cz-eet-registration#replacing-a-certificate). Sandbox: contact [support](mailto:support@invopop.com) |
+| `attempts-exhausted` | The sale was queued 31 times without a POK | Check with the tax office before recording it again |
+| `stamp-write-failed` | The sale was recorded, but the POK couldn't be stamped on the payment before the step ran out of queued answers. The message names the POK | Don't record the sale again; contact [support](mailto:support@invopop.com) |
+| `certificate-missing`, `ref-invalid` | A problem on Invopop's side | Contact [support](mailto:support@invopop.com) |
+| Any other code | The step's message says why | Follow the message, or contact [support](mailto:support@invopop.com) |
+
+On a resend, `supplier-not-registered`, `certificate-expired`, `certificate-validity` and `certificate-unreadable` keep the step queued, because the sale may be recorded already and the duty to record it continues. Once the supplier has a valid certificate, the next resend goes out.
+
+## Other kinds of sale
+
+- **Refunds.** A refund is a payment whose lines are marked `refund: true`. Its total is negative, and EET records it as a negative sale.
+- **Exchanges.** One payment with a refund line for the item taken back and a line for the new one records the difference paid. The Financial Administration also accepts the refund and the new sale as two payments, which suits a till that can't net them. For a sale that nets to zero, it recommends two payments.
+- **Prepaid credit.** A line for money loaded onto prepaid credit, such as a top-up of a gym card, has `cz-eet-prepaid-load` set to `"true"` in its `ext`. A method that draws on prepaid credit has the `prepaid` qualifier in its key, as in `other+prepaid`. EET records both amounts with the sale.
+- **Sales recorded under a delegation.** When one business records sales for another under a delegation (*pověření*), the business whose income it is goes in `supplier` and the business that records it in `ordering.issuer`. The issuer signs the sale with its own certificate, so register the issuer as a supplier for live sales.
+- **Income of several taxpayers.** A sale that is income of several taxpayers has `cz-eet-multiple-taxpayers` set to `"true"` in the payment's `ext`.
+
+## Example payments
+
+<ExampleAccordion />
+
+Copy and paste these documents into the [GOBL builder](https://build.gobl.org) in order to preview and verify them.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Czech Republic FAQ](/faq/czech-republic) section
+
+---
+
+<CzechRepublicResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about recording sales in the Czech Republic →
+</Card>
