@@ -1,0 +1,25 @@
+<Accordion title="What does a supplier need before Invopop can fiscalize its invoices?">
+  Three things:
+
+  - **An OIB** (the Croatian personal identification number). Every Croatian company, sole trader and resident has one, whether or not it is registered for VAT. The supplier's party holds it in its Croatian `tax_id`.
+  - **A FINA certificate** that carries the supplier's OIB: a PKCS#12 file (`.p12` or `.pfx`) with the certificate and its private key, and the password that opens it. Invopop signs every invoice for the supplier with this certificate.
+  - **Business premises registered in ePorezna**, the Tax Administration's web portal. Each invoice names the premises it was issued from.
+</Accordion>
+
+<Accordion title="Which certificate does the supplier upload?">
+  The certificate the supplier uses for fiscalization, with its OIB. In a **sandbox** workspace, invoices go to CIS test, which accepts only **demo** certificates from FINA. In a **live** workspace, invoices go to production CIS, which refuses demo certificates.
+
+  The upload is refused when the password does not open the file, when the OIB in the certificate is not the party's OIB, or when the certificate has expired, was revoked or comes from the wrong environment.
+</Accordion>
+
+<Accordion title="Does Invopop register the business premises?">
+  No. The supplier registers each business premises in ePorezna before it issues invoices from it. Each invoice then gives the premises label in the supplier's `hr-fiskal-premises` extension. Invopop does not check the label against ePorezna, so make sure it is the label the supplier registered.
+</Accordion>
+
+<Accordion title="What happens when the supplier's certificate expires?">
+  The **Fiscalize invoice with CIS** step ends with the code `certificate-expired`, and no invoice is sent. Run the registration workflow again to get a new upload link, and ask the supplier to upload its renewed certificate. The supplier keeps its invoice numbers.
+</Accordion>
+
+<Accordion title="Can one supplier issue invoices from several shops or tills?">
+  Yes. One registration covers all the supplier's business premises and devices. Each invoice gives the labels of the premises and device that issued it, and Invopop keeps a separate number sequence for each premises (or each device).
+</Accordion>

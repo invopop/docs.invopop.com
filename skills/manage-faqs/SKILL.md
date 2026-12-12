@@ -71,7 +71,7 @@ The country scope only populates a task if the corresponding country-level flow 
 | Belgium | be | (uses `peppol` only) |
 | Brazil | br | `nfe`, `nfse` |
 | Colombia | co | `dian` |
-| Croatia | hr | (country scope only; own eRačun regime) |
+| Croatia | hr | `fiskal` (B2C fiscalization; the eRačun regime is country scope only for now) |
 | Denmark | dk | `nemhandel` (also uses `peppol`) |
 | Germany | de | (uses `peppol` only) |
 | Finland | fi | `finvoice` (also uses `peppol`) |
@@ -119,6 +119,7 @@ Folder slugs are lowercase; subheadings in composers use the canonical brand spe
 | `efactura` | RO e-Factura |
 | `at` | AT (SAF-T) |
 | `zatca` | ZATCA |
+| `fiskal` | Fiscalization (B2C) |
 
 For the country scope, the subheading is the **country name** (e.g. `Spain`, `Belgium`, `Argentina`), not "General". The label `General` is deprecated. Replace it with the country name when touching a composer.
 
@@ -358,6 +359,9 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/fi-finvoice-receiving.mdx` | `fi/composers/guide-finvoice-receiving.mdx` |
 | `faq/croatia.mdx` | `hr/composers/page-faq.mdx` |
 | `compliance/croatia.mdx` | `hr/composers/page-compliance.mdx` |
+| `apps/croatia.mdx` | `hr/composers/app-croatia.mdx` |
+| `guides/hr-fiskal-registration.mdx` | `hr/composers/guide-fiskal-supplier.mdx` |
+| `guides/hr-fiskal-invoicing.mdx` | `hr/composers/guide-fiskal-invoicing.mdx` |
 | `faq/spain.mdx` | `es/composers/page-faq.mdx` |
 | `compliance/spain.mdx` | `es/composers/page-compliance.mdx` |
 | `apps/spain.mdx` | `es/composers/app-spain.mdx` |

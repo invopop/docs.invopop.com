@@ -1,0 +1,35 @@
+<Accordion title="What are the ZKI, the JIR and the QR code?">
+  - **ZKI** (*zaštitni kod izdavatelja*, the issuer's protection code): a code that Invopop computes from the supplier's signature over the invoice's main data.
+  - **JIR** (*jedinstveni identifikator računa*, the unique invoice identifier): the identifier CIS gives the invoice when it accepts it.
+  - **QR code**: a link to the Tax Administration's page where a customer can check the invoice.
+
+  The printed receipt must show all three. Invopop stores them on the invoice as the stamps `fiskal-zki`, `fiskal-jir` and `fiskal-qr`.
+
+  An invoice that CIS has not accepted yet has no JIR. Its receipt shows the ZKI, and its QR code holds the ZKI in place of the JIR.
+</Accordion>
+
+<Accordion title="Why must the invoice give its issue time?">
+  CIS receives the date and time of the sale, and the issue time is part of the ZKI. Only the till knows when the sale happened, so the invoice must give `issue_date` and `issue_time` in Croatian time. Invopop does not fill them in.
+</Accordion>
+
+<Accordion title="What happens when CIS refuses an invoice?">
+  The **Fiscalize invoice with CIS** step ends KO with CIS's error code, such as `s004`. The invoice keeps its number: Croatian invoice numbers must have no gaps, so never delete it. The buyer already has the invoice, with its ZKI. Fix only what CIS reports: remove the signatures and stamps, fix the invoice, and run the workflow again. It sends the invoice with the same number and the same ZKI, as a late delivery.
+
+  Do not change the sale: the total, the issue date and time, the number, the premises or the device. That needs a cancelling invoice and a new invoice, which the Croatia app does not support yet.
+</Accordion>
+
+<Accordion title="What happens when CIS cannot be reached?">
+  The sale does not stop. Invopop stores the ZKI and the QR code on the invoice, without a JIR, and the till prints the receipt with them. The law allows this, but the supplier must then send the invoice to CIS within two working days, marked as a late delivery.
+
+  The job waits and tries again later, and sends the invoice as a late delivery with the same ZKI. When CIS accepts it, Invopop adds the JIR, and the QR code then holds the JIR. An invoice that already has a JIR is never sent again.
+
+  The job does not try forever. After a number of attempts, the step fails and the workflow sets the invoice's state to `error`. The invoice keeps its number, but it is not fiscalized. When CIS is back, run the workflow again on the same invoice, within the two working days. It also goes as a late delivery.
+</Accordion>
+
+<Accordion title="Can I fiscalize credit notes?">
+  Not yet. Credit notes, other corrections, invoices with a negative total and reverse charge are not supported. The addon refuses them before the invoice gets a number.
+</Accordion>
+
+<Accordion title="How much does fiscalization cost?">
+  Each fiscalized invoice costs 2 pops. Each registered supplier is a seat of 100 pops a month, from the registration until the supplier is unregistered.
+</Accordion>
