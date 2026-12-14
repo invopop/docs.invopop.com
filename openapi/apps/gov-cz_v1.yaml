@@ -1,0 +1,257 @@
+# OpenAPI gov-cz v1 Specification
+# This document is created by hand.
+openapi: 3.1.0
+info:
+  contact:
+    email: dev@invopop.com
+    name: Invopop Developers
+  description:
+    Set of end-points for the Czech Republic app, to register a supplier's
+    CA EET certificate without the hosted upload page.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  title: Czech Republic Service API
+  version: 0.1.0
+servers:
+  - description: production
+    url: https://api.invopop.com
+security:
+  - InvopopAuth: []
+paths:
+  /apps/gov-cz/v1/entry/{silo_entry_id}/certificate:
+    get:
+      operationId: fetchEntryCertificate
+      summary: Fetch registration
+      description: |-
+        Returns the EET registration of the supplier in a party silo entry:
+        whether a certificate is kept, whether it is valid, and when it
+        expires. The answer never names the tax ID.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: The supplier's registration.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SandboxWorkspace"
+        "422":
+          $ref: "#/components/responses/EntryRefused"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: uploadEntryCertificate
+      summary: Upload CA EET certificate
+      description: |-
+        Registers the supplier in a party silo entry with its CA EET
+        certificate, through the same checks as the hosted upload page, and
+        returns the registration. The answer never names the tax ID.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificateUpload"
+      responses:
+        "200":
+          description: The certificate is kept, and the supplier is registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/SandboxWorkspace"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/UploadRefused"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+components:
+  securitySchemes:
+    InvopopAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |-
+        Authenticate with the API token of the workspace that has the
+        Czech Republic app, in the `Bearer` scheme.
+
+        Example: `Authorization: Bearer <token>`
+
+  parameters:
+    SiloEntryID:
+      name: silo_entry_id
+      in: path
+      required: true
+      description: ID of the `org.Party` silo entry of the supplier.
+      schema:
+        type: string
+        example: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+
+  schemas:
+    Registration:
+      type: object
+      required: [registered, expired, environment]
+      properties:
+        registered:
+          type: boolean
+          description: Whether a certificate is kept and is valid now.
+          example: true
+        expired:
+          type: boolean
+          description: Whether a certificate is kept and has expired.
+          example: false
+        environment:
+          type: string
+          enum: [playground, production]
+          description: |-
+            The EET environment the registration is for: `production`, or
+            `playground`, the EET test environment.
+          example: production
+        fingerprint:
+          type: string
+          description: |-
+            The SHA-256 fingerprint of the kept certificate, in hexadecimal.
+            Only while a certificate is kept.
+          example: "3f6c1a9e0b7d4c2e8a5f1b9d7e3c0a6f2d8b4e1c7a9f5d3b0e6c2a8f4d1b7e9c"
+        uploaded_at:
+          type: string
+          format: date-time
+          description: When the kept certificate was uploaded, in UTC. Only while a certificate is kept.
+          example: "2026-12-14T10:15:00Z"
+        expires_at:
+          type: string
+          format: date-time
+          description: When the kept certificate expires, in UTC. Only while a certificate is kept.
+          example: "2027-12-15T10:15:00Z"
+
+    CertificateUpload:
+      type: object
+      required: [data, password]
+      properties:
+        data:
+          type: string
+          format: byte
+          description: |-
+            The CA EET certificate as a PKCS#12 file (`.p12` or `.pfx`) with
+            its private key, in base64. The file is at most 64 KB, and the
+            whole request at most 256 KB.
+        password:
+          type: string
+          description: The password that opens the file.
+          example: "the-certificate-password"
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human-readable description of the error, in English.
+          example: "a certificate is kept for the supplier already; to replace it, unregister the supplier and register it again"
+        code:
+          type: string
+          description: The code of the refusal, when it has one, to show your own message.
+          example: "certificate-kept"
+
+  responses:
+    BadRequest:
+      description: |-
+        The certificate or the request is refused, and the caller can
+        correct it. The code says what to correct:
+        `certificate-file-invalid` (not a PKCS#12 file of up to 64 KB with
+        its private key), `certificate-password-wrong` (the password doesn't
+        open the file), `certificate-key` (the private key isn't the
+        certificate's RSA key), `certificate-tax-id` (the certificate is
+        issued to another tax ID than the party's), `certificate-validity`
+        (the certificate isn't valid today: it has expired, or isn't valid
+        yet) or `certificate-issuer` (CA EET didn't issue the certificate
+        for this environment). A body that isn't one JSON object, or whose
+        `data` isn't base64, answers with no code.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    Unauthorized:
+      description: |-
+        The request has no token, Invopop refuses the token, or the
+        workspace doesn't have the Czech Republic app.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    SandboxWorkspace:
+      description: |-
+        The workspace is a sandbox (`sandbox-workspace`). Sandbox sales are
+        signed with a shared test certificate, so a sandbox workspace keeps
+        no certificate.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    Conflict:
+      description: |-
+        A certificate is kept for the supplier, valid or expired
+        (`certificate-kept`). To replace it, run the unregister workflow,
+        then the whole registration workflow again, which signs a new
+        agreement, and upload the new certificate.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    PayloadTooLarge:
+      description: The request is over 256 KB.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    EntryRefused:
+      description: |-
+        The entry can't be registered: the workspace doesn't hold it
+        (`entry-missing`), it doesn't hold a party (`envelope-invalid`), the
+        party has no Czech tax ID (`tax-id-missing`), or the certificate kept
+        for the party can't be opened (`certificate-unreadable`; unregister
+        the supplier and register it again).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    UploadRefused:
+      description: |-
+        The supplier can't be registered now. The entry can't be registered
+        (`entry-missing`, `envelope-invalid`, `tax-id-missing` or
+        `certificate-unreadable`, as for the fetch), the supplier's custody
+        agreement isn't approved for the party's tax ID (`approval-missing`;
+        the supplier signs it through the registration link first), or live
+        registration isn't open yet (`live-registration-closed`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    InternalServerError:
+      description: Something went wrong on Invopop's side. Try again later.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
