@@ -93,6 +93,7 @@ Once you have connected the "PDF Generator" app, you can configure the "Generate
 |  |  |
 |-------|-------------|
 | **Hide "Powered by Invopop"** | Toggle to hide the "Powered by Invopop" attribution. This setting does not remove the GOBL logo from the PDF. |
+| **Don't embed GOBL** | Toggle to leave the `gobl.json` file out of the PDF's embedded files and hide the GOBL logo in the footer. See [what the PDF embeds](/guides/pdf-invoice#what-files-are-embedded-in-the-pdf) in the FAQ. |
 | **Disable public download URLs** | Security control to disable the creation of public download URLs for generated PDFs, preventing external sharing via link.
 | **Adjustment invoices** | Toggle to generate "adjustment invoices" using negative values instead of traditional credit and debit notes. Useful for countries that don't officially recognise the concept of credit or debit notes such as Spain and Poland [as detailed in the FAQ](/guides/pdf-invoice#why-would-i-want-to-use-adjustment-invoices). |
 | **Flag as duplicate** | Use when you want to generate a duplicate invoice. If not selected and the silo entry already contains a PDF, the workflow will overwrite the existing PDF.
@@ -132,6 +133,7 @@ Per-job args need a job on an existing entry: [create the entry](/api-ref/silo/e
 | `pdf-label` | string | Title badge text, e.g. `Paid`, `Original`. |
 | `pdf-watermark` | string | Background watermark text, e.g. `Draft`, `Confidential`. |
 | `pdf-hide-promo` | boolean | Set to `true` to hide the "Powered by Invopop" text. |
+| `pdf-hide-gobl` | boolean | Set to `true` to leave `gobl.json` out of the PDF's embedded files and hide the GOBL logo. |
 | `pdf-adjustment-mode` | boolean | Set to `true` to use negative amounts in credit notes. |
 | `pdf-duplicate` | boolean | Set to `true` to generate a duplicate PDF without overwriting the existing one. |
 
@@ -336,6 +338,11 @@ If the logo is not displayed, make sure your image is publicly accessible. Somet
   GOBL is designed to be an international format, so when deciding the types we try to take the most common business concepts and map them to local requirements. A credit note by definition implies a deduction from the preceding invoice, so all totals and values must be positive. This can cause confusion in Spain, where most companies are accustomed to the local way of issuing invoices with negative totals.
 
   When converting GOBL to the local tax agency format (like VERI*FACTU XML in Spain), Invopop automatically inverts the values in a credit-note to ensure that the agency receives what they are expecting, while at the same time maintaining global compatibility in the actual document. With these  changes, PDF can now apply the same logic to invert the totals and change the text translations while maintaining the same underlying information.
+</Accordion>
+<Accordion title="What files are embedded in the PDF?">
+  By default, every PDF carries the signed GOBL envelope it was generated from as an embedded file called `gobl.json`, and shows a small GOBL logo in the footer. Any embeddable files already stored in the silo entry are attached as well. For example, a `factur-x.xml` file produced by an earlier workflow step turns the PDF into a ZUGFeRD / Factur-X (PDF/A-3) document.
+
+  To generate a PDF without GOBL, enable **Don't embed GOBL** in the "Generate PDF" step, or set the `pdf-hide-gobl` workflow arg to `true`. The PDF will then have no `gobl.json` attachment and no GOBL logo. Other embedded files, such as `factur-x.xml`, are not affected.
 </Accordion>
 
 </AccordionGroup>
