@@ -10,6 +10,7 @@ Invopop issues, receives and processes business documents (invoices, credit note
 - Console: `https://console.invopop.com`, the web UI over the same API.
 - Docs: any page as Markdown by appending `.md`; index at https://docs.invopop.com/llms.txt; GOBL index at https://docs.gobl.org/llms.txt.
 - MCP servers: `https://docs.invopop.com/mcp` and `https://docs.gobl.org/mcp` (HTTP transport).
+- Account MCP server: `https://api.invopop.com/mcp` (HTTP transport, browser sign-in or a workspace token as Bearer). Its tools run the same API calls; see https://docs.invopop.com/invopop-mcp/index.md.
 - Skill: `npx skills add https://docs.invopop.com` installs https://docs.invopop.com/skill.md.
 
 ## Mental model
