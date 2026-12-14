@@ -243,6 +243,32 @@ For multiple suppliers (whitelabel use cases) where different suppliers have dif
 
 Each regime sets the cadence of the transaction and payment reports. See [reporting windows](#reporting-windows). The cadence must match the regime registered with the tax office. If in doubt, check with your local accountant.
 
+## Disabling reporting
+
+The **Disable party for reporting** step (`gov-fr.reporting.disable`), takes the party off its reporting cadence. Before it does, it generates a final Flux 10 report for every stream with an open window, so documents already recorded are not left undeclared. The streams are transactions and payments, each as seller and as buyer.
+
+Each final report runs:
+
+- **From** the start of the open window.
+- **To** the day before the party is disabled. The PPF requires a report period to end before the day it is filed.
+
+<Warning>
+  Invopop only generates these reports: it does not send them to the PPF. Fetch each one with the [reporting endpoints](#reading-whats-filed) and submit it through the party's new PA.
+</Warning>
+
+If a report can't be generated, the step fails with the error and the party stays enabled for reporting, so you can run the job again once the cause is fixed.
+
+<Accordion title="Example: disabling a party on 14 September">
+  A party on `real_normal_monthly` has transactions on 10-day windows and payments on monthly windows. It is disabled on 14 September 2026, with invoices and payments recorded since the start of the month, and the `2026-SEP-1` transactions report already generated. The step generates:
+
+  | Stream | Final report |
+  |---|---|
+  | Transactions, seller | 11–13 September |
+  | Payments, seller | 1–13 September |
+
+  The buyer streams have no recorded documents, so they get no report. List the party's periods, download the XML of the two new ones, and submit them through the new PA.
+</Accordion>
+
 ## Reading submitted transactions
 
 The France dashboard's **Transactions Flow 8 / 9** tab lists every document submitted for e-reporting. In the Console, open the **Apps** view, select the **France** app, and switch to the **Transactions Flow 8 / 9** tab.
