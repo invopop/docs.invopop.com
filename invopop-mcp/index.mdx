@@ -1,0 +1,134 @@
+---
+title: "Invopop MCP"
+description: "Connect Claude, Claude Code, ChatGPT or Codex to your Invopop account with the Model Context Protocol, so it can check, store and send documents for you."
+sidebarTitle: "Invopop MCP"
+icon: "plug"
+---
+
+The Invopop MCP server lets an AI assistant work in your Invopop account. Once connected, you ask in plain language and the assistant looks things up or does them for you.
+
+MCP stands for [Model Context Protocol](https://modelcontextprotocol.io), an open standard that assistants such as Claude and ChatGPT use to talk to other products. You don't need to be a developer to use it, and there is nothing to install: you give the assistant one address and sign in.
+
+```
+https://api.invopop.com/mcp
+```
+
+<Info>
+The MCP server goes through the same public API as the [Console](/console/index) and the [Invopop CLI](/cli/index).
+</Info>
+
+## Connect
+
+<Tabs>
+  <Tab title="Claude Code">
+    ```bash
+    claude mcp add --transport http invopop https://api.invopop.com/mcp
+    ```
+
+    Then type `/mcp` inside Claude Code, select `invopop` and choose to authenticate.
+  </Tab>
+  <Tab title="Claude">
+    1. Open the [Connectors](https://claude.ai/settings/connectors) page in Claude settings.
+    2. Select **Add custom connector**.
+    3. Add `invopop` with the URL `https://api.invopop.com/mcp`.
+    4. Select **Connect**.
+    5. In a conversation, select the attachments button and pick the server.
+  </Tab>
+  <Tab title="ChatGPT">
+    1. Open [chatgpt.com/plugins](https://chatgpt.com/plugins) in ChatGPT on the web.
+    2. Select the plus button, then **Add custom MCP server**.
+    3. Enter `invopop` as the name and `https://api.invopop.com/mcp` as the **Server URL**.
+    4. Choose **OAuth** as the authentication.
+    5. Read the warning, select **I understand and want to continue**, then **Create as a plugin**.
+    6. In a conversation, type `@` and pick `invopop`.
+
+    Whether you can add a custom server depends on your ChatGPT plan and, in a team, on what your administrator allows.
+  </Tab>
+  <Tab title="Codex">
+    ```bash
+    codex mcp add invopop --url https://api.invopop.com/mcp
+    codex mcp login invopop
+    ```
+
+    Codex may start the sign-in as soon as you add the server, in which case you can skip the second command. On a machine without a browser, run the second command with `--no-browser` and follow the instructions it prints.
+  </Tab>
+</Tabs>
+
+## Sign in
+
+When you connect, your browser opens the Invopop sign-in page. Use the same account you use for the Console. After that the assistant stays connected and renews its access on its own.
+
+The assistant never sees your password. It acts with your sign-in, so in each workspace it can do exactly what your role allows there.
+
+<Accordion title="Using an API key instead of signing in">
+For an assistant that runs without a person present, or one not listed above, send an [API key](/console/api-keys) as a bearer token in the `Authorization` header. In Claude Code:
+
+```bash
+claude mcp add --transport http invopop https://api.invopop.com/mcp \
+  --header "Authorization: Bearer $INVOPOP_TOKEN"
+```
+
+In Codex, name the environment variable that holds the key:
+
+```bash
+codex mcp add invopop --url https://api.invopop.com/mcp --bearer-token-env-var INVOPOP_TOKEN
+```
+
+An API key belongs to one workspace, so the assistant works only there, with the permissions of the key.
+</Accordion>
+
+## Workspaces
+
+Signed in with your account, the assistant can reach every workspace you belong to and finds the right one from what you ask. Mention a workspace by its name, or say "my sandbox", and it works there. When it is not sure which one you mean, it asks.
+
+<Note>
+Sandbox and live workspaces offer exactly the same actions. Documents sent from a live workspace are real and may be legally binding, so use a sandbox while you are trying things out.
+</Note>
+
+## Things to ask
+
+Write to the assistant as you would to a colleague. The first five requests follow one invoice from a first check to the finished file:
+
+- **Check a document.** "Check this invoice and tell me what is wrong with it." Paste or attach the invoice. The assistant fills in the totals and validates it against the rules of the country involved. Nothing is stored.
+- **Store it.** "Store it in my sandbox with the key my-invoice-0001."
+- **Send it.** "Which workflows do I have? Send the invoice through the VERI\*FACTU one."
+- **See what happened.** "Did the job finish? If it failed, explain why and how to fix it."
+- **Get the files.** "Download the PDF of that invoice."
+- **Take a number.** "What series do I have? Take the next number from the invoices one."
+- **Ask about the rules.** "What do I need to issue invoices in Italy?"
+
+## What the assistant can do
+
+Each action available to the assistant is called a tool. The tools cover these areas:
+
+| Area | Tools |
+| --- | --- |
+| Account | List your workspaces, read a workspace's details, and see its apps and the actions they offer for workflows |
+| Documents | Check a [GOBL](https://docs.gobl.org) document without storing it, store it as a silo entry, update or sign it, find entries by key or with a search, and attach or download files such as the PDF or XML |
+| Workflows and jobs | List and read workflows, send a document through a workflow as a job, and read a job's result with the reason it failed |
+| Numbering | List and create [series](/console/series), and take the next number from one |
+| Documentation | Search and read these docs and the GOBL docs, so answers come from the reference and not from memory |
+
+<Note>
+The assistant cannot create or edit workflows, or connect apps, yet. Both are coming soon. Until then, set them up in the Console.
+</Note>
+
+## How it works
+
+- **Every tool runs the same request as the API.** A tool call becomes the matching call to the [Invopop API](/api-ref/introduction), so results and errors are the same as anywhere else in Invopop.
+- **Tools say whether they change anything.** Each one is marked as read-only or as making a change, and most assistants ask you to approve a change before running it.
+- **The assistant is told to ask first.** The server instructs it to ask you before creating or updating anything. Take care with three actions that cannot be undone: running a job can send a document to a tax authority, a signed document can no longer be changed, and a number taken from a series cannot be given back.
+- **Size limits.** A request can carry up to 8 MB. A file can be attached or downloaded through the assistant up to 5 MB. For a larger download, the entry gives a link to the file.
+
+## Disconnect
+
+Remove the server when you no longer want the assistant to reach your account.
+
+- **Claude Code:** `claude mcp remove invopop`
+- **Claude:** remove `invopop` on the Connectors page.
+- **ChatGPT:** remove `invopop` on the plugins page.
+- **Codex:** `codex mcp logout invopop`, then `codex mcp remove invopop`
+
+If you created an API key only for the assistant, delete that key in the Console as well.
+
+For agents that call the API directly, see the [agent primer](/llms).

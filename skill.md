@@ -62,3 +62,4 @@ Invopop issues, receives and processes business documents in compliance with loc
 - Invoice schema: https://docs.gobl.org/draft-0/bill/invoice.md
 - Party schema: https://docs.gobl.org/draft-0/org/party.md
 - MCP servers: `https://docs.invopop.com/mcp`, `https://docs.gobl.org/mcp`
+- Account MCP server: `https://api.invopop.com/mcp`, see https://docs.invopop.com/invopop-mcp/index.md
