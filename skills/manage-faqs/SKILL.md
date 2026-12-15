@@ -35,7 +35,7 @@ Each scope has up to five leaf files:
 The country scope holds answers that aren't tied to a specific regime:
 
 - **Single-regime countries** (`ar`, `co`, `gr`, `mx`, `pl`, `pt`) — country scope is a single flat file: `<country>/leaves/country/compliance.mdx`. Country-level operations/tech content is folded directly into the regime's leaves (since there's only one regime, country-level == regime-level for those tasks). Only genuinely cross-cutting compliance answers live in `country/compliance.mdx`.
-- **Multi-regime countries** (`be`, `br`, `de`, `es`, `fi`, `fr`, `it`, `no`) — country scope keeps the full task layout under `<country>/leaves/general/`. The `general/` folder name is legacy; the display label in composers is the country name. Multi-regime countries can't safely merge country-level ops/tech into any one regime, so per-task files are preserved.
+- **Multi-regime countries** (`be`, `br`, `de`, `es`, `fi`, `fr`, `hr`, `it`, `no`) — country scope keeps the full task layout under `<country>/leaves/general/`. The `general/` folder name is legacy; the display label in composers is the country name. Multi-regime countries can't safely merge country-level ops/tech into any one regime, so per-task files are preserved.
 
 Regime leaves always use the full layout: `<country>/leaves/<regime>/{compliance,invoicing,supplier,receiving,reporting}.mdx`.
 
@@ -71,7 +71,7 @@ The country scope only populates a task if the corresponding country-level flow 
 | Belgium | be | (uses `peppol` only) |
 | Brazil | br | `nfe`, `nfse` |
 | Colombia | co | `dian` |
-| Croatia | hr | `fiskal` (B2C fiscalization; the eRačun regime is country scope only for now) |
+| Croatia | hr | `eracun` (B2B eRačun), `fiskal` (B2C fiscalization) |
 | Denmark | dk | `nemhandel` (also uses `peppol`) |
 | Germany | de | (uses `peppol` only) |
 | Finland | fi | `finvoice` (also uses `peppol`) |
@@ -119,6 +119,7 @@ Folder slugs are lowercase; subheadings in composers use the canonical brand spe
 | `efactura` | RO e-Factura |
 | `at` | AT (SAF-T) |
 | `zatca` | ZATCA |
+| `eracun` | eRačun (B2B) |
 | `fiskal` | Fiscalization (B2C) |
 
 For the country scope, the subheading is the **country name** (e.g. `Spain`, `Belgium`, `Argentina`), not "General". The label `General` is deprecated. Replace it with the country name when touching a composer.
@@ -355,6 +356,9 @@ For single-regime countries, country-level operations or tech content goes into 
 | `faq/croatia.mdx` | `hr/composers/page-faq.mdx` |
 | `compliance/croatia.mdx` | `hr/composers/page-compliance.mdx` |
 | `apps/croatia.mdx` | `hr/composers/app-croatia.mdx` |
+| `guides/hr-eracun-registration.mdx` | `hr/composers/guide-eracun-supplier.mdx` |
+| `guides/hr-eracun-invoicing.mdx` | `hr/composers/guide-eracun-invoicing.mdx` |
+| `guides/hr-eracun-receiving.mdx` | `hr/composers/guide-eracun-receiving.mdx` |
 | `guides/hr-fiskal-registration.mdx` | `hr/composers/guide-fiskal-supplier.mdx` |
 | `guides/hr-fiskal-invoicing.mdx` | `hr/composers/guide-fiskal-invoicing.mdx` |
 | `faq/spain.mdx` | `es/composers/page-faq.mdx` |
