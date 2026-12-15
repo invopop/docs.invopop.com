@@ -70,7 +70,7 @@ You can also add a new workflow to your workspace to record received invoices, i
 Keep each `Workflow ID` at hand, you'll use them later.
 
 <Info>
-  SII allows for document modifications after submission. If a document is rejected or contains errors, update the GOBL details and resubmit to the same workflow.
+  SII allows for corrections after submission. If a document is rejected or reached SII with wrong data, fix it and run the same workflow again. See [Correct an invoice already sent to SII](#correct-an-invoice-already-sent-to-sii).
 </Info>
 
 ## Issue an invoice
@@ -133,6 +133,10 @@ For example, if you issued an invoice for €100 but later realized it should ha
 - Issue a corrective invoice for €80.
 
 Unless you have a specific requirement to use a corrective invoice we recommend only using credit notes. They're more widely supported across countries, while corrective invoices are specific to a few jurisdictions like Spain. Examples where you would need to issue a corrective invoice (_Rectificativa por Sustitución_) are incorrect supplier or client data, which can't be corrected through credit or debit notes.
+
+<Note>
+  Upload credit notes with positive amounts, as with any GOBL document. Invopop sends their amounts to SII as negative values, which is what AEAT expects for a _Rectificativa por Diferencias_.
+</Note>
 
 <Steps>
   <Step title="Upload a Credit Note">
@@ -221,6 +225,49 @@ Unless you have a specific requirement to use a corrective invoice we recommend 
     The corrective invoice's status will change to `Sent` when the workflow completes successfully.
   </Step>
 </Steps>
+
+## Correct an invoice already sent to SII
+
+If an issued invoice reached SII with wrong data, fix the document and run the SII workflow again. Invopop replaces the record in SII with the corrected one.
+
+This is for errors in the record itself, such as wrong amounts or tax details. A change agreed with the customer, such as a discount after the sale, is a new document: issue a credit note or a corrective invoice, as described above.
+
+<Steps>
+  <Step title="Fix the document">
+    A sent invoice is signed, so remove its signatures before you correct it.
+
+    - **Console:** open the invoice, click **Edit**, remove the signatures, correct the document, then **Build** and **Save**. See [Editing documents](/console/doc-edit).
+    - **API:** [update the entry](/api-ref/silo/entries/update-an-entry) with a `PATCH` that removes `sigs` and `head.stamps`, then send the corrected document.
+  </Step>
+  <Step title="Run the SII workflow again">
+    Use the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint with the same `workflow_id` and `silo_entry_id` as the first time.
+
+    The job succeeds when SII accepts the corrected record.
+  </Step>
+</Steps>
+
+### How Invopop sends the correction
+
+Invopop first sends the invoice as a new record (`A0`). If SII already has a record with the same supplier, number and issue date, AEAT rejects it as a duplicate (error `3000`) and returns the status of the existing record. Invopop then acts on that status:
+
+| Status of the record in SII | What Invopop does |
+| --- | --- |
+| `Correcta` (accepted) | Sends the invoice again as a modification (`A1`), which replaces the record |
+| `AceptadaConErrores` (accepted with errors) | Sends the invoice again as a modification (`A1`), which replaces the record |
+| `Anulada` (cancelled) | Nothing. The job fails with error `3000` |
+
+<Info>
+  Invopop treats a record accepted with errors (`AceptadoConErrores`) as a failure and shows AEAT's error code. Fix the document and run the workflow again to replace it.
+</Info>
+
+Each submission stores the XML sent to AEAT as `sii.xml` in the invoice's **Files** tab. Every run adds a new version of the file. The `TipoComunicacion` field shows whether it was sent as `A0` or `A1`.
+
+### Limits
+
+- **Deadline:** send corrections before the 16th of the month after the one in which you found the error.
+- **What can't change:** a modification can't change the supplier's tax ID, the invoice number or the issue date. If one of those is wrong, upload the invoice as a new entry and send it. The record with the wrong data stays in SII, because Invopop doesn't support cancelling records yet.
+- **Received invoices:** running the received invoice workflow again only replaces records accepted with errors. A record accepted without errors isn't modified, because a modification would replace its accounting date (`FechaRegContable`), and the job fails with error `3000`.
+- **Other steps:** the whole workflow runs again. If your workflow also sends emails or calls webhooks, use a separate workflow with only the SII step for corrections.
 
 ## Record a received invoice
 
