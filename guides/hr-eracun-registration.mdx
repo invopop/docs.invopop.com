@@ -1,0 +1,194 @@
+---
+title: "Company registration for B2B e-invoicing in Croatia"
+sidebarTitle: "Registration"
+description: Register a Croatian company with Invopop for eRačun, so that Invopop can send, receive and report its B2B invoices.
+---
+
+import CroatiaResources from '/snippets/tables/croatia-resources.mdx';
+import Company from '/snippets/parties/hr/eracun-company.mdx';
+import RegisterWorkflow, { hrRegisterWorkflow } from '/snippets/workflows/hr/register.mdx';
+import UnregisterWorkflow, { hrUnregisterWorkflow } from '/snippets/workflows/hr/unregister.mdx';
+import FAQ from '/snippets/faqs/hr/composers/guide-eracun-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+In Croatia, businesses exchange B2B invoices as **eRačuni**. An eRačun is a structured e-invoice sent over Croatia's own e-invoicing network, and both the supplier and the buyer report it to **CIS**, the Tax Administration's fiscalization service. See [Invoicing compliance in Croatia](/compliance/croatia#invoicing-in-croatia) for the rules. Only a certified **information intermediary** (*informacijski posrednik*) can do this for other businesses. Invopop is one.
+
+Before Invopop can act for a company, the company:
+
+1. accepts Invopop's terms, on a page that Invopop hosts;
+2. authorizes Invopop in **FiskAplikacija**, the Tax Administration's application, to fiscalize and report its invoices;
+3. to receive eRačuni, confirms Invopop as its eRačun address in FiskAplikacija. The Tax Administration then publishes the address in its directory, the **AMS**.
+
+Invopop signs its requests to CIS with its own certificate, so the company gives no FINA certificate. This differs from [B2C fiscalization](/guides/hr-fiskal-registration), which signs with the supplier's own certificate.
+
+Once a company is registered, continue with the companion guides: [Issuing B2B invoices in Croatia](/guides/hr-eracun-invoicing) and [Receiving B2B invoices in Croatia](/guides/hr-eracun-receiving).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Agreement** | Approved when the signer submits it | Checked, and reviewed by Invopop when a check fails |
+| **Authorization in FiskAplikacija** | Not checked | Checked with CIS |
+| **eRačun address** | Demo AMS | Production AMS |
+
+## Prerequisites
+
+Collect the following from the company:
+
+- **OIB**: the company's 11-digit OIB (*osobni identifikacijski broj*), also for a company that is not registered for VAT.
+- **Signer**: the person who accepts Invopop's terms for the company. Unless Invopop has marked your workspace as trusted, the signer uploads a photo or scan of their ID card or passport (PNG, JPEG or PDF, up to 4 MB).
+- **Email**: an email address of the company.
+- **Access to FiskAplikacija**: someone at the company who can sign in to [ePorezna](https://e-porezna.porezna-uprava.hr) and open FiskAplikacija.
+
+## What Invopop does for the company
+
+FiskAplikacija names three roles for an intermediary. The registration sets which ones Invopop takes, once for the invoices the company sends and once for the invoices it receives:
+
+| Scope | When the company sends | When the company receives |
+|---|---|---|
+| `exchange` | Delivers its invoices on the eRačun network | Delivers its rejections to the supplier |
+| `fiscalization` | Fiscalizes its invoices as issued | Fiscalizes the invoices it receives |
+| `reporting` | Reports supplies to buyers with no eRačun address, and the payments it receives | Reports its rejections |
+
+Invopop takes all three on both sides by default. To take fewer, give the **Sign Invopop agreement** step a config. A side left out keeps all three. For example, a company that fiscalizes and reports through Invopop but delivers its invoices another way:
+
+```json
+{"send": ["fiscalization", "reporting"]}
+```
+
+To change the scopes later, [unregister the company](#unregister-a-company) and register it again.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Connect the Croatia app">
+    1. Navigate to **Configuration** → **Apps**.
+    2. Find **Croatia** in the app discovery list.
+    3. Click **Connect** to activate.
+  </Step>
+  <Step title="Create the registration workflow">
+    This workflow registers a company to send and receive eRačuni through Invopop.
+
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={hrRegisterWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+        <RegisterWorkflow />
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Create the unregistration workflow">
+    <Info>You can skip this step if you don't plan to unregister companies.</Info>
+
+    See [Unregister a company](#unregister-a-company) for the workflow.
+  </Step>
+</Steps>
+
+### How it works
+
+<Steps>
+  <Step title="Sign Invopop agreement">
+    Checks that the party has a Croatian tax ID with its OIB. It then publishes the link to the agreement page in the party's `meta`, with the key `approval-link`.
+  </Step>
+  <Step title="Set state → Processing">
+    Sets the state of the party entry to `processing`.
+  </Step>
+  <Step title="Wait for Invopop agreement upload">
+    Waits until the signer completes the agreement and Invopop approves it.
+  </Step>
+  <Step title="Register party on eRačun network">
+    Registers Invopop as the company's eRačun address, `9934:<OIB>`, in the AMS.
+  </Step>
+  <Step title="Wait for confirmation in FiskAplikacija">
+    Waits until the company confirms the address in FiskAplikacija, and the AMS publishes it.
+  </Step>
+  <Step title="Wait for fiscalization authorization in FiskAplikacija">
+    Waits until the company authorizes Invopop in FiskAplikacija. In a sandbox workspace, the step passes without a check: CIS test cannot see the authorizations in FiskAplikacija.
+  </Step>
+  <Step title="Set state → Registered">
+    Sets the state of the party entry to `registered`. Invopop can now send, receive and report eRačuni for the company.
+  </Step>
+</Steps>
+
+Each wait checks once a day and fails after 30 days. To try again, run the workflow again on the same party. An agreement still in Invopop's review after 30 days is the exception: contact support. If a step fails, the workflow sets the state to `error`.
+
+## Register a company
+
+<Steps>
+  <Step title="Upload the company">
+    Upload the company as a [party](https://docs.gobl.org/draft-0/org/party) with the [Create an entry](/api-ref/silo/entries/create-an-entry-put) endpoint, or create it in the Console. The party needs a Croatian `tax_id` whose `code` is the company's OIB. Also give the company's email in `emails` and the signer as the first person in `people`: the signer fills in whatever is missing on the agreement page.
+
+    <Company />
+  </Step>
+  <Step title="Run the registration workflow">
+    Run the registration workflow on the party, with the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint or with **Run workflow** in the Console. The party's state changes to `processing`.
+  </Step>
+  <Step title="Send the link to the signer">
+    Open the party in the Console and copy the link from the **Meta** tab, or [fetch the entry](/api-ref/silo/entries/fetch-an-entry) and read the `link_url` of the `meta` row with the key `approval-link`. Send the link to the signer.
+  </Step>
+  <Step title="The signer completes the agreement">
+    The signer checks the company's details, accepts Invopop's terms (in Croatian or English), uploads an ID and submits. Invopop then approves the agreement.
+  </Step>
+  <Step title="The company completes the steps in FiskAplikacija">
+    Once the agreement is approved, the same page lists the steps left in FiskAplikacija, which the company opens through ePorezna:
+
+    - **Confirm your eRačun address**: confirm the address that Invopop registered, `9934:<OIB>`.
+    - **Authorize Invopop**: on the administration page, open the *Ovlaštenja za fiskalizaciju* tab and add a *Novo ovlaštenje* with Invopop's OIB, `80432461483`.
+
+    Each step has a **Check now** button, so the company does not wait for the daily check.
+  </Step>
+  <Step title="The company is registered">
+    The workflow continues, and the party's state changes to `registered`.
+  </Step>
+</Steps>
+
+### Send only
+
+To register a company that receives its eRačuni through another intermediary, remove the **Register party on eRačun network** and **Wait for confirmation in FiskAplikacija** steps from the workflow. The company then sends through Invopop, and keeps its eRačun address where it is.
+
+Several workspaces can send for the same company, each with its own registration. Only one can receive for it, because the AMS holds one address per company. **Register party on eRačun network** fails with the code `conflict` when another Invopop workspace already receives for the company.
+
+## Unregister a company
+
+Unregistering removes the company's eRačun address from the AMS, so that another intermediary can take it. It then ends the company's agreement. After that, Invopop does not send, receive or report for the company. If you registered the company on more than one party entry in the workspace, run the workflow on each of them.
+
+<Warning>
+  The authorization stays in FiskAplikacija. Only the company can revoke it there.
+</Warning>
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={hrUnregisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <UnregisterWorkflow />
+  </Tab>
+</Tabs>
+
+At this point, you're ready to send and receive invoices on behalf of the company. Head over to the [Issuing B2B invoices in Croatia](/guides/hr-eracun-invoicing) guide to continue.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Croatia FAQ](/faq/croatia) section
+
+---
+
+<CroatiaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Croatia →
+</Card>

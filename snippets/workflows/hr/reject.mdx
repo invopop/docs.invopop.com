@@ -1,0 +1,121 @@
+export const hrRejectWorkflow = {
+    "name": "eRačun reject invoice",
+    "description": "Reject an invoice you received through the Croatian eRačun network: deliver the rejection to the supplier and report it to the Tax Administration (CIS)",
+    "schema": "bill/status",
+    "steps": [
+        {
+            "id": "951286d7-f8a3-11f1-bdee-bc241187ad58",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "951657bc-f8a3-11f1-bb30-bc241187ad58",
+            "name": "Sign envelope",
+            "provider": "silo.sign"
+        },
+        {
+            "id": "9516594d-f8a3-11f1-bbbc-bc241187ad58",
+            "name": "Generate UBL application response",
+            "provider": "ubl.generate",
+            "summary": "Croatia eRačun UBL Application Response V1",
+            "config": {
+                "attach_invoice_pdf": false,
+                "doc_type": "hr-eracun-response-v1",
+                "embed_attachments": false,
+                "private": false
+            }
+        },
+        {
+            "id": "95165a64-f8a3-11f1-b6a2-bc241187ad58",
+            "name": "Deliver and report rejection",
+            "provider": "gov-hr.eracun.import",
+            "notes": "Delivers the rejection to the supplier on the eRačun network (the supplier's address is looked up here), then reports it to the Tax Administration (CIS) by the 20th of the next month. It waits while CIS does not hold the invoice as received (S009, S012). Rejecting is final: CIS takes one rejection per invoice (S010), and a reported rejection means the invoice's input VAT is not deducted"
+        },
+        {
+            "id": "95165b27-f8a3-11f1-9967-bc241187ad58",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `sent`{.state .sent}",
+            "config": {
+                "state": "sent"
+            }
+        }
+    ],
+    "rescue": [
+        {
+            "id": "95165bea-f8a3-11f1-b7b9-bc241187ad58",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
+};
+
+```json eRačun reject invoice workflow
+{
+    "name": "eRačun reject invoice",
+    "description": "Reject an invoice you received through the Croatian eRačun network: deliver the rejection to the supplier and report it to the Tax Administration (CIS)",
+    "schema": "bill/status",
+    "steps": [
+        {
+            "id": "951286d7-f8a3-11f1-bdee-bc241187ad58",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "951657bc-f8a3-11f1-bb30-bc241187ad58",
+            "name": "Sign envelope",
+            "provider": "silo.sign"
+        },
+        {
+            "id": "9516594d-f8a3-11f1-bbbc-bc241187ad58",
+            "name": "Generate UBL application response",
+            "provider": "ubl.generate",
+            "summary": "Croatia eRačun UBL Application Response V1",
+            "config": {
+                "attach_invoice_pdf": false,
+                "doc_type": "hr-eracun-response-v1",
+                "embed_attachments": false,
+                "private": false
+            }
+        },
+        {
+            "id": "95165a64-f8a3-11f1-b6a2-bc241187ad58",
+            "name": "Deliver and report rejection",
+            "provider": "gov-hr.eracun.import",
+            "notes": "Delivers the rejection to the supplier on the eRačun network (the supplier's address is looked up here), then reports it to the Tax Administration (CIS) by the 20th of the next month. It waits while CIS does not hold the invoice as received (S009, S012). Rejecting is final: CIS takes one rejection per invoice (S010), and a reported rejection means the invoice's input VAT is not deducted"
+        },
+        {
+            "id": "95165b27-f8a3-11f1-9967-bc241187ad58",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `sent`{.state .sent}",
+            "config": {
+                "state": "sent"
+            }
+        }
+    ],
+    "rescue": [
+        {
+            "id": "95165bea-f8a3-11f1-b7b9-bc241187ad58",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
+}
+```

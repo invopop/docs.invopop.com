@@ -1,0 +1,121 @@
+export const hrSendWorkflow = {
+    "name": "eRačun send document",
+    "description": "Send an invoice through the Croatian eRačun network and fiscalize it with the Tax Administration (CIS). Reject an invoice you received with the eRačun reject invoice workflow",
+    "schema": "bill/invoice",
+    "steps": [
+        {
+            "id": "fc342183-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "fc347691-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Sign envelope",
+            "provider": "silo.sign"
+        },
+        {
+            "id": "fc34c937-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Generate UBL document",
+            "provider": "ubl.generate",
+            "summary": "Croatia eRačun HR CIUS UBL Invoice/CreditNote V1",
+            "config": {
+                "attach_invoice_pdf": false,
+                "doc_type": "hr-cius-invoice-v1",
+                "embed_attachments": false,
+                "private": false
+            }
+        },
+        {
+            "id": "2f8f1ab7-ef1e-11f1-be27-bc241187ad58",
+            "name": "Send, fiscalize and report",
+            "provider": "gov-hr.eracun.send",
+            "notes": "Delivers the document on the eRačun network (the buyer's address is looked up here), then records it with the Tax Administration (CIS) and reports it (eReporting). When the buyer has no eRačun address nothing is delivered: it waits once (no-recipient), then reports the supply with no eRačun issued (IR), and the invoice has to reach the buyer another way"
+        },
+        {
+            "id": "fc3613c1-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `sent`{.state .sent}",
+            "config": {
+                "state": "sent"
+            }
+        }
+    ],
+    "rescue": [
+        {
+            "id": "fc366675-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
+};
+
+```json eRačun send document workflow
+{
+    "name": "eRačun send document",
+    "description": "Send an invoice through the Croatian eRačun network and fiscalize it with the Tax Administration (CIS). Reject an invoice you received with the eRačun reject invoice workflow",
+    "schema": "bill/invoice",
+    "steps": [
+        {
+            "id": "fc342183-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "fc347691-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Sign envelope",
+            "provider": "silo.sign"
+        },
+        {
+            "id": "fc34c937-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Generate UBL document",
+            "provider": "ubl.generate",
+            "summary": "Croatia eRačun HR CIUS UBL Invoice/CreditNote V1",
+            "config": {
+                "attach_invoice_pdf": false,
+                "doc_type": "hr-cius-invoice-v1",
+                "embed_attachments": false,
+                "private": false
+            }
+        },
+        {
+            "id": "2f8f1ab7-ef1e-11f1-be27-bc241187ad58",
+            "name": "Send, fiscalize and report",
+            "provider": "gov-hr.eracun.send",
+            "notes": "Delivers the document on the eRačun network (the buyer's address is looked up here), then records it with the Tax Administration (CIS) and reports it (eReporting). When the buyer has no eRačun address nothing is delivered: it waits once (no-recipient), then reports the supply with no eRačun issued (IR), and the invoice has to reach the buyer another way"
+        },
+        {
+            "id": "fc3613c1-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `sent`{.state .sent}",
+            "config": {
+                "state": "sent"
+            }
+        }
+    ],
+    "rescue": [
+        {
+            "id": "fc366675-e3ab-11f1-9035-335880b2a3ab",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
+}
+```

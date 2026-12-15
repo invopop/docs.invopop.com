@@ -1,0 +1,189 @@
+---
+title: "Receiving B2B invoices in Croatia"
+sidebarTitle: "Receiving"
+description: Receive eRačuni on the Croatian network, record them with CIS as received, and reject the ones you don't accept.
+---
+
+import CroatiaResources from '/snippets/tables/croatia-resources.mdx';
+import RejectionMin from '/snippets/examples/hr/eracun-rejection.min.mdx';
+import Rejection from '/snippets/examples/hr/eracun-rejection.mdx';
+import ReceiveWorkflow, { hrReceiveWorkflow } from '/snippets/workflows/hr/receive.mdx';
+import InvoiceRejectedWorkflow, { hrInvoiceRejectedWorkflow } from '/snippets/workflows/hr/invoice-rejected.mdx';
+import RejectWorkflow, { hrRejectWorkflow } from '/snippets/workflows/hr/reject.mdx';
+import FAQ from '/snippets/faqs/hr/composers/guide-eracun-receiving.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+A company registered to receive with Invopop has Invopop as its eRačun address in the AMS, so suppliers' intermediaries deliver its eRačuni to Invopop. Invopop checks each eRačun with the Tax Administration's rules, and refuses one that breaks them, so the supplier corrects it. It then runs your receive workflow, which imports the eRačun into GOBL and records it with **CIS** as received.
+
+The buyer must record each eRačun it receives with CIS within 5 working days. A buyer that does not accept an eRačun rejects it: it sends the supplier a rejection on the network, and reports the rejection to CIS.
+
+For onboarding the companies you receive for, see the companion guide: [Company registration for B2B e-invoicing in Croatia](/guides/hr-eracun-registration).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Network** | Demo AMS | Production AMS |
+| **Fiscalization** | CIS test | Production CIS |
+
+## Prerequisites
+
+- **A company registered to receive**: follow the [registration guide](/guides/hr-eracun-registration) with the steps that register its eRačun address.
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Create the invoice rejected workflow">
+    The receive workflow starts this workflow to set an invoice you sent to `rejected` when its buyer rejects it.
+
+    <Card iconType="duotone" title="eRačun invoice rejected workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=hr-invoice-rejected" horizontal>
+      Add to my workspace →
+    </Card>
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={hrInvoiceRejectedWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        <InvoiceRejectedWorkflow />
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Create the receive workflow">
+    In the **Set the invoice to rejected** step, pick the invoice rejected workflow.
+
+    <Card iconType="duotone" title="eRačun receive document workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=hr-receive" horizontal>
+      Add to my workspace →
+    </Card>
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={hrReceiveWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        <ReceiveWorkflow />
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Set the incoming workflow">
+    In **Configuration** → **Apps**, open the Croatia app's **Configure** page. Set **Incoming workflow** to the receive workflow. Invopop starts it for every eRačun that a company of this workspace receives.
+
+    <Warning>
+      Without an incoming workflow, Invopop cannot take the eRačuni delivered to the workspace's companies: the supplier's intermediary has to send them again.
+    </Warning>
+  </Step>
+</Steps>
+
+### How it works
+
+<Steps>
+  <Step title="Import eRačun">
+    Imports the eRačun into a GOBL invoice, with the `hr-eracun-v1` addon, and stores it with the eRačun as a file.
+  </Step>
+  <Step title="Receive, fiscalize and report eRačun">
+    Records the invoice with CIS as received, from the eRačun as the supplier sent it. Invopop stores CIS's answer on the invoice as the stamps `eracun-cis-id` and `eracun-cis-date`, as for the [invoices you send](/guides/hr-eracun-invoicing#send-an-invoice).
+
+    The step's branches handle a buyer's reply to an invoice you sent. Invopop does not import these replies yet.
+  </Step>
+  <Step title="Set folder → Expenses">
+    Files the invoice under **Invoices · Expenses**.
+  </Step>
+  <Step title="Set state → Registered">
+    Sets the state of the invoice entry to `registered`.
+  </Step>
+</Steps>
+
+If a step fails, the workflow sets the state to `error`.
+
+### Results
+
+The **Receive, fiscalize and report eRačun** step ends with one of these results on a received invoice:
+
+| Result | Code | What to do |
+|---|---|---|
+| OK | `fiscalized` | The invoice is recorded with CIS as received, and has its stamps. |
+| SKIP | | The invoice was recorded before, or the company's registration leaves out fiscalization. |
+| Waiting | `S001`, `connection` | CIS could not take the record. Invopop tries again every 6 hours. |
+| Waiting | `store` | The invoice is recorded, but the stamps could not be stored yet. Invopop tries again. |
+| KO | | The company is not registered in this workspace. [Register it](/guides/hr-eracun-registration), and run the workflow again. |
+| KO | `S006` | Invopop is not authorized for the company in FiskAplikacija. [Authorize Invopop](/guides/hr-eracun-registration#register-a-company), and run the workflow again. |
+| KO | `S008` | CIS already holds the invoice as received. |
+| KO | `invalid` | CIS cannot take the eRačun. Ask the supplier to correct it. |
+| KO | CIS's code | CIS refused the record. |
+
+Invopop tries again for about eight days. After a longer CIS outage, the job ends before the invoice is recorded: run the workflow again on the entry, within the 5 working days.
+
+## Reject an invoice
+
+To reject an eRačun it received, the buyer creates a rejection and runs the reject workflow on it. Invopop delivers the rejection to the supplier on the network, then reports it to CIS. CIS records one rejection per invoice.
+
+<Steps>
+  <Step title="Create the reject workflow">
+    <Card iconType="duotone" title="eRačun reject invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=hr-reject" horizontal>
+      Add to my workspace →
+    </Card>
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={hrRejectWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        <RejectWorkflow />
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Upload the rejection">
+    Upload a [status](https://docs.gobl.org/draft-0/bill/status) with the `hr-eracun-v1` addon:
+
+    - `type` `response`, with the invoice's `supplier`, and the buyer as `customer`.
+    - **One line** with the key `rejected`, the invoice's number and issue date in `doc`, and the reason as its `description`.
+    - **One reason** in `reasons`, with the kind of reason in the extension `hr-eracun-rejection-reason`:
+
+    | Code | Reason |
+    |---|---|
+    | `N` | Data mismatch that does not affect the tax calculation |
+    | `U` | Data mismatch that affects the tax calculation |
+    | `O` | Other |
+
+    <CodeGroup>
+      <RejectionMin />
+      <Rejection />
+    </CodeGroup>
+  </Step>
+  <Step title="Run the reject workflow">
+    Run the reject workflow on the entry. The step ends `OK` `reported` when CIS has recorded the rejection.
+  </Step>
+</Steps>
+
+The **Deliver and report rejection** step ends with one of these results:
+
+| Result | Code | What to do |
+|---|---|---|
+| OK | `reported` | The rejection is delivered and reported, and has its stamps. |
+| Waiting | `delivered` | The rejection is delivered. The step runs again to report it. |
+| Waiting | `S009`, `S012` | CIS does not hold the invoice as received yet. The step waits until the receive workflow records it. |
+| KO | `no-recipient` | The supplier has no eRačun address. Tell the supplier another way. |
+| KO | `S010` | CIS already holds a rejection of this invoice. |
+| KO | `S006` | Invopop is not authorized for the buyer in FiskAplikacija. [Authorize Invopop](/guides/hr-eracun-registration#register-a-company), and run the workflow again. |
+| KO | `invalid` | The status is not a rejection that CIS can record. Fix it, and run the workflow again. |
+| KO | `send-unconfirmed` | The delivery's outcome is unknown: the supplier may have the rejection. Contact support with the job ID. |
+
+A delivered rejection is never delivered again. The buyer reports each month's rejections by the 20th of the following month.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Croatia FAQ](/faq/croatia) section
+
+---
+
+<CroatiaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Croatia →
+</Card>
