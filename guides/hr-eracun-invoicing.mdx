@@ -16,7 +16,7 @@ import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 
 In Croatia, an invoice between two businesses established in the country is an **eRačun**: a UBL e-invoice that follows the Croatian specification (HR CIUS), sent over the Croatian eRačun network. The supplier also **fiscalizes** it: it reports the invoice to **CIS**, the Tax Administration's fiscalization service. See [Invoicing compliance in Croatia](/compliance/croatia#invoicing-in-croatia) for the rules.
 
-One workflow step does all of it. Invopop looks the buyer up in the **AMS**, the network's address directory, delivers the eRačun to the buyer's intermediary, then fiscalizes the invoice with CIS. When the buyer has no eRačun address, Invopop reports the supply to CIS instead. Invopop stores CIS's answer on the invoice as stamps.
+One workflow step does all of it. Invopop looks the buyer up in the **AMS**, the network's address directory, delivers the eRačun to the buyer's intermediary, then fiscalizes the invoice with CIS. When the buyer has no eRačun address, Invopop reports the supply to CIS instead. CIS's answer is in the step's message, and in a file on the invoice's entry.
 
 For onboarding the companies you invoice for, see the companion guide: [Company registration for B2B e-invoicing in Croatia](/guides/hr-eracun-registration).
 
@@ -65,7 +65,7 @@ All of the following steps must be carried out from the [Invopop Console](https:
     Sets the state of the invoice entry to `processing`.
   </Step>
   <Step title="Sign envelope">
-    Signs the GOBL envelope. Keep it before **Send, fiscalize and report**: Invopop can only add the stamps to a signed invoice.
+    Signs the GOBL envelope, which makes the invoice final. Keep it before **Send, fiscalize and report**: Invopop delivers an invoice and records it with CIS only once it is final.
   </Step>
   <Step title="Generate UBL document">
     Converts the invoice to an eRačun, in UBL with the document type `hr-cius-invoice-v1`, checks it with the Tax Administration's rules and stores it on the entry.
@@ -117,22 +117,23 @@ Invopop sets `tax.rounding` to `currency`, which the HR CIUS requires. A credit 
   <Step title="Run the send workflow">
     Run the send workflow on the entry with the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint. The delivery and the fiscalization run one after the other, so add a **Send webhook** step to the workflow to know when the job ends.
   </Step>
-  <Step title="Read the stamps">
-    Once CIS accepts the invoice, the envelope's `head.stamps` hold its answer:
+  <Step title="Read CIS's answer">
+    Once CIS accepts the invoice, the step's message names the request that CIS recorded (*idZahtjeva*), and when CIS recorded it:
 
-    ```json
-    "stamps": [
-      { "prv": "eracun-cis-id", "val": "416b651f-e413-4706-aa0d-f5f5141c51f6" },
-      { "prv": "eracun-cis-date", "val": "2026-12-15T10:30:05+01:00" }
-    ]
+    ```text
+    Fiscalized: CIS request 416b651f-e413-4706-aa0d-f5f5141c51f6 at 2026-12-15T10:30:05+01:00.
     ```
 
-    | Stamp | Meaning |
-    |---|---|
-    | `eracun-cis-id` | The ID of the request that CIS recorded (*idZahtjeva*). |
-    | `eracun-cis-date` | When CIS recorded it, in Croatian time. |
+    For a buyer with no eRačun address, the message starts with `Supply reported with no eRačun issued (IR)`.
 
-    The entry also keeps the request sent to CIS, as the file `cis.xml`.
+    The entry keeps the exchange with CIS as two files:
+
+    | File | Category | Content |
+    |---|---|---|
+    | `cis.xml` | `request` | The signed request Invopop sent to CIS. |
+    | `cis-response.xml` | `response` | CIS's signed answer. |
+
+    Invopop adds no stamps to the envelope.
   </Step>
 </Steps>
 
@@ -142,12 +143,12 @@ The **Send, fiscalize and report** step ends with one of these results:
 
 | Result | Code | What to do |
 |---|---|---|
-| OK | `fiscalized` | The invoice is delivered and fiscalized, and has its stamps. |
+| OK | `fiscalized` | The invoice is delivered and fiscalized. |
 | OK | `reported` | The buyer has no eRačun address: the supply is reported. Give the buyer the invoice another way. |
 | OK | `delivered` | The invoice is delivered. The supplier's registration leaves out fiscalization. |
 | Waiting | `delivered` | The invoice is delivered. The step runs again to fiscalize it. |
 | Waiting | `no-recipient` | The buyer has no eRačun address. The step runs again to report the supply. |
-| Waiting | `S001`, `connection`, `store` | CIS or the network could not be reached, or the stamps could not be stored yet. Invopop tries again. |
+| Waiting | `S001`, `connection`, `store` | CIS or the network could not be reached, or CIS's answer could not be stored yet. Invopop tries again. |
 | SKIP | | Everything was done before, or the supplier's registration leaves out every part. |
 | KO | | The supplier is not registered in this workspace. [Register it](/guides/hr-eracun-registration), and run the workflow again. |
 | KO | `no-recipient` | The buyer has no eRačun address, and the supplier's registration leaves out reporting. Deliver and report the invoice another way, or register the supplier again with reporting. |
@@ -158,13 +159,14 @@ The **Send, fiscalize and report** step ends with one of these results:
 | KO | `S008` | CIS already holds the invoice. If it was fiscalized before, nothing more is needed. Otherwise, issue it with a new number. |
 | KO | `S002` to `S005` | CIS refused Invopop's request, not the invoice. Contact support. |
 | KO | CIS's code | CIS refused the invoice. |
-| KO | `missing-ubl`, `not-signed` | Keep **Sign envelope** and **Generate UBL document** before this step. |
+| KO | `not-signed` | The invoice is not signed, so it is not final. Keep **Sign envelope** before this step. |
+| KO | `missing-ubl` | The entry has no eRačun. Keep **Generate UBL document** before this step. |
 
 A delivered invoice is never delivered again. When the step fails after the delivery, such as on `S006`, fix the cause and run the workflow again: it fiscalizes the invoice without sending it to the buyer twice.
 
 ### Buyers not on the network
 
-When the AMS has no eRačun address for the buyer, Invopop cannot deliver the eRačun. The step waits once with the code `no-recipient`. On its next run, it reports the supply to CIS as a supply for which no eRačun was issued (*isporuka za koju nije izdan eRačun*), and ends `OK` `reported`, with the stamps. Give the buyer the invoice another way, such as by email.
+When the AMS has no eRačun address for the buyer, Invopop cannot deliver the eRačun. The step waits once with the code `no-recipient`. On its next run, it reports the supply to CIS as a supply for which no eRačun was issued (*isporuka za koju nije izdan eRačun*), and ends `OK` `reported`. Give the buyer the invoice another way, such as by email.
 
 The supply is reported in place of the fiscalization. From then on, Invopop never delivers the invoice, even when the buyer registers an address later: CIS records each invoice number once.
 
@@ -198,7 +200,7 @@ The supplier reports to CIS each payment it receives for an eRačun, by the 20th
     <PaymentMin />
   </Step>
   <Step title="Run the payment workflow">
-    Run the payment workflow on the entry. When CIS accepts the payment, the step ends `OK` `reported`, and the entry gets the stamps.
+    Run the payment workflow on the entry. When CIS accepts the payment, the step ends `OK` `reported`. As for an invoice, its message names CIS's request, and the entry keeps the request and CIS's answer as files.
   </Step>
 </Steps>
 

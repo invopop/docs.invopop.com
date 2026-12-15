@@ -81,7 +81,7 @@ All of the following steps must be carried out from the [Invopop Console](https:
     Imports the eRačun into a GOBL invoice, with the `hr-eracun-v1` addon, and stores it with the eRačun as a file.
   </Step>
   <Step title="Receive, fiscalize and report eRačun">
-    Records the invoice with CIS as received, from the eRačun as the supplier sent it. Invopop stores CIS's answer on the invoice as the stamps `eracun-cis-id` and `eracun-cis-date`, as for the [invoices you send](/guides/hr-eracun-invoicing#send-an-invoice).
+    Records the invoice with CIS as received, from the eRačun as the supplier sent it. The step's message names CIS's request, as in `Fiscalized as received: CIS request <id> at <time>.` The entry keeps the request and CIS's answer as the files `cis.xml` and `cis-response.xml`, as for the [invoices you send](/guides/hr-eracun-invoicing#send-an-invoice). Invopop does not sign the received invoice.
 
     The step's branches handle a buyer's reply to an invoice you sent. Invopop does not import these replies yet.
   </Step>
@@ -101,10 +101,10 @@ The **Receive, fiscalize and report eRačun** step ends with one of these result
 
 | Result | Code | What to do |
 |---|---|---|
-| OK | `fiscalized` | The invoice is recorded with CIS as received, and has its stamps. |
+| OK | `fiscalized` | The invoice is recorded with CIS as received. |
 | SKIP | | The invoice was recorded before, or the company's registration leaves out fiscalization. |
 | Waiting | `S001`, `connection` | CIS could not take the record. Invopop tries again every 6 hours. |
-| Waiting | `store` | The invoice is recorded, but the stamps could not be stored yet. Invopop tries again. |
+| Waiting | `store` | The invoice is recorded, but CIS's answer could not be stored yet. Invopop tries again. |
 | KO | | The company is not registered in this workspace. [Register it](/guides/hr-eracun-registration), and run the workflow again. |
 | KO | `S006` | Invopop is not authorized for the company in FiskAplikacija. [Authorize Invopop](/guides/hr-eracun-registration#register-a-company), and run the workflow again. |
 | KO | `S008` | CIS already holds the invoice as received. |
@@ -150,7 +150,7 @@ To reject an eRačun it received, the buyer creates a rejection and runs the rej
     </CodeGroup>
   </Step>
   <Step title="Run the reject workflow">
-    Run the reject workflow on the entry. The step ends `OK` `reported` when CIS has recorded the rejection.
+    Run the reject workflow on the entry. The step ends `OK` `reported` when CIS has recorded the rejection. As for an invoice, its message names CIS's request, and the entry keeps the request and CIS's answer as files.
   </Step>
 </Steps>
 
@@ -158,7 +158,7 @@ The **Deliver and report rejection** step ends with one of these results:
 
 | Result | Code | What to do |
 |---|---|---|
-| OK | `reported` | The rejection is delivered and reported, and has its stamps. |
+| OK | `reported` | The rejection is delivered and reported. |
 | Waiting | `delivered` | The rejection is delivered. The step runs again to report it. |
 | Waiting | `S009`, `S012` | CIS does not hold the invoice as received yet. The step waits until the receive workflow records it. |
 | KO | `no-recipient` | The supplier has no eRačun address. Tell the supplier another way. |
