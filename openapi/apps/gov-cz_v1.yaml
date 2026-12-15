@@ -6,8 +6,8 @@ info:
     email: dev@invopop.com
     name: Invopop Developers
   description:
-    Set of end-points for the Czech Republic app, to register a supplier's
-    CA EET certificate without the hosted upload page.
+    Set of end-points for the Czech Republic app, to accept the EET terms
+    and register a supplier's CA EET certificate without the hosted pages.
   license:
     name: Apache 2.0
     url: http://www.apache.org/licenses/LICENSE-2.0.html
@@ -19,6 +19,52 @@ servers:
 security:
   - InvopopAuth: []
 paths:
+  /apps/gov-cz/v1/entry/{silo_entry_id}/terms:
+    get:
+      operationId: fetchEntryTerms
+      summary: Fetch EET terms
+      description: |-
+        Returns Invopop's EET terms that the supplier's representative
+        accepts, in Markdown, to show them in your own product.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+        - $ref: "#/components/parameters/Lang"
+      responses:
+        "200":
+          description: The EET terms.
+          content:
+            text/markdown:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/LangInvalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/TermsRefused"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: acceptEntryTerms
+      summary: Accept EET terms
+      description: |-
+        Accepts the EET terms on behalf of the supplier, in the language
+        given, and approves the supplier's approval at once. Does nothing
+        when the terms are already accepted. Takes no body.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+        - $ref: "#/components/parameters/Lang"
+      responses:
+        "204":
+          description: The terms are accepted.
+        "400":
+          $ref: "#/components/responses/LangInvalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/TermsRefused"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /apps/gov-cz/v1/entry/{silo_entry_id}/certificate:
     get:
       operationId: fetchEntryCertificate
@@ -100,6 +146,17 @@ components:
       schema:
         type: string
         example: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+    Lang:
+      name: lang
+      in: query
+      required: false
+      description: |-
+        The language of the terms, `cs` or `en`. Without it, the terms'
+        default text. Send the same value to fetch and to accept them, as
+        the terms accepted are the ones in that language.
+      schema:
+        type: string
+        enum: [cs, en]
 
   schemas:
     Registration:
@@ -186,6 +243,13 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
 
+    LangInvalid:
+      description: The `lang` query is neither `cs` nor `en`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
     Unauthorized:
       description: |-
         The request has no token, Invopop refuses the token, or the
@@ -228,10 +292,25 @@ components:
       description: |-
         The supplier can't be registered now. The entry can't be registered
         (`entry-missing`, `envelope-invalid`, `tax-id-missing` or
-        `certificate-unreadable`, as for the fetch), the supplier's custody
-        agreement isn't approved for the party's tax ID (`approval-missing`;
-        the supplier signs it through the registration link first), or live
-        registration isn't open yet (`live-registration-closed`).
+        `certificate-unreadable`, as for the registration fetch), the EET
+        terms aren't accepted for the party's tax ID (`approval-missing`;
+        the supplier accepts them through the registration link, or you
+        through the terms endpoint, first).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    TermsRefused:
+      description: |-
+        The terms can't be fetched or accepted for the entry: the workspace
+        doesn't hold it (`entry-missing`), it doesn't hold a party
+        (`envelope-invalid`), the party has no Czech tax ID
+        (`tax-id-missing`), no approval is open yet, as the registration
+        workflow opens it (`approval-missing`), the approval
+        was rejected (`approval-rejected`), was canceled or revoked, or is
+        for another tax ID (`approval-canceled`), or is waiting for its
+        decision (`approval-pending`).
       content:
         application/json:
           schema:

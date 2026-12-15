@@ -13,13 +13,12 @@ import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 
 ## Introduction
 
-Under EET 2.0, every sale a merchant records is signed with the merchant's own certificate, issued by CA EET, the certificate authority for EET. Only the merchant can request that certificate, in the Financial Administration's online portal. Registering a supplier with the [Czech Republic app](/apps/czech-republic) gives Invopop the certificate, so the app can sign and record the merchant's sales. Through one link you send the merchant, its representative first signs an agreement with Invopop on the certificate's custody, then uploads the certificate.
+Under EET 2.0, every sale a merchant records is signed with the merchant's own certificate, issued by CA EET, the certificate authority for EET. Only the merchant can request that certificate, in the Financial Administration's online portal. Registering a supplier with the [Czech Republic app](/apps/czech-republic) gives Invopop the certificate, so the app can sign and record the merchant's sales. Through one link you send the merchant, its representative first accepts Invopop's EET terms, then uploads the certificate.
 
 Once a supplier is registered, continue with the companion guide: [Recording sales with EET 2.0](/guides/cz-eet-sales).
 
 | - | Sandbox | Live |
 |---|---|---|
-| **Agreement** | Signed through the link and approved at once | Signed through the link |
 | **Certificate** | Nothing is uploaded: a shared test certificate signs every sandbox sale | The merchant uploads its CA EET certificate through the link, and Invopop keeps it |
 
 ## Prerequisites
@@ -81,22 +80,22 @@ All of the following steps must be carried out from the [Invopop Console](https:
 
 <Steps>
 <Step title="Create the party">
-  Upload the merchant as an `org/party` entry, with the Czech tax ID its certificate is issued to. The first person in `people`, if there is one, fills in the signer's details on the link:
+  Upload the merchant as an `org/party` entry, with the Czech tax ID its certificate is issued to:
 
   <Supplier />
 </Step>
 <Step title="Run the register workflow">
-  Run the register supplier workflow on the party. The workflow publishes the registration link on the entry, and the party stays in the `processing` state while the workflow waits: first for the agreement to be signed, then for the certificate to be uploaded. Each wait ends as soon as the merchant completes its part.
+  Run the register supplier workflow on the party. The workflow publishes the registration link on the entry, and the party stays in the `processing` state while the workflow waits: first for the terms to be accepted, then for the certificate to be uploaded. Each wait ends as soon as the merchant completes its part.
 </Step>
 <Step title="Send the link to the merchant">
   In the Console, open the party entry and find the link in the **Meta** tab, under the key `registration-link`. Through the API, [fetch the entry](/api-ref/silo/entries/fetch-an-entry) and take the `link_url` of the meta with that key.
 
   The link doesn't expire. It works until the supplier is unregistered, and running the workflow again publishes the same link.
 </Step>
-<Step title="The merchant signs the agreement">
+<Step title="The merchant accepts the terms">
   The link opens on the first step the merchant hasn't done. The pages are in Czech or English, following the browser's language, with a switch in the header. They show the business's name.
 
-  The merchant gives the name and role of the person who signs, reads the agreement, and signs it with a typed name or a drawn signature. A copy of the signed agreement is kept on the entry as the file `agreement.pdf`.
+  The merchant reads Invopop's EET terms, in the page's language, and accepts them by ticking a box. They are approved at once, and the workflow goes on to wait for the certificate.
 </Step>
 <Step title="The merchant uploads the certificate">
   The link then asks for the `.p12` file and its password. The app keeps the certificate if it is issued to the party's tax ID, CA EET issued it for production, it is valid today, and its private key is an RSA key that belongs to it. The `.p12` file and its password are not kept.
@@ -110,16 +109,14 @@ All of the following steps must be carried out from the [Invopop Console](https:
 
 The EET service first sees the certificate at the supplier's first live sale. If the service doesn't accept it, that sale fails with `certificate-rejected`, and the certificate has to be [replaced](#replacing-a-certificate).
 
-In sandbox, the merchant signs the agreement through the link and it is approved at once. The link then shows a page saying the workspace is in test mode and nothing is uploaded, and the workflow finishes.
+In sandbox, the merchant accepts the terms through the link too. The link then shows a page saying the workspace is in test mode and nothing is uploaded, and the workflow finishes.
 
 When the link refuses a step, it tells the merchant why:
 
 | What the link says | What to do |
 |---|---|
-| The given name, surname or role of the person who signs is missing | Fill in all three |
-| The signature couldn't be read | Sign again |
-| The business's details the agreement needs are incomplete | Add the party's name and tax ID, then have the merchant open the link again |
-| The custody agreement was rejected, or is no longer valid | Run the register workflow again for a new agreement |
+| The terms aren't accepted | Tick the box to accept them |
+| The registration was rejected, or is no longer valid | Run the register workflow again |
 | The file isn't a PKCS#12 file of up to 64 KB with its private key | Upload the `.p12` file downloaded from DIS+ |
 | The password doesn't open the file | Type the certificate's password again |
 | The private key in the file isn't the certificate's RSA key | Upload the `.p12` file downloaded from DIS+, which holds both |
@@ -133,7 +130,7 @@ Invopop keeps the certificate and its private key encrypted, with a key used for
 
 ### Replacing a certificate
 
-A certificate is valid for 366 days. To replace it, for a renewal or after `certificate-rejected`, the merchant requests a new certificate in DIS+ and uploads it through the same registration link, or you upload it through the [certificate API](/api-ref/apps/gov-cz/certificate-upload). The new certificate replaces the one kept, whether or not it has expired, and the `eet-certificate` meta is rewritten. The custody agreement stays as it is, and the supplier doesn't need to be unregistered.
+A certificate is valid for 366 days. To replace it, for a renewal or after `certificate-rejected`, the merchant requests a new certificate in DIS+ and uploads it through the same registration link, or you upload it through the [certificate API](/api-ref/apps/gov-cz/certificate-upload). The new certificate replaces the one kept, whether or not it has expired, and the `eet-certificate` meta is rewritten. The accepted terms stay as they are, and the supplier doesn't need to be unregistered.
 
 ### Sales recorded by another business
 
@@ -141,11 +138,11 @@ When a business records sales for another under a delegation, its own certificat
 
 ### Register through the API
 
-In a [white-label](/workspace/white-label) setup, you can collect the certificate in your own product: send it to the [Upload CA EET certificate](/api-ref/apps/gov-cz/certificate-upload) endpoint with the workspace's API token, and check the supplier with [Fetch registration](/api-ref/apps/gov-cz/certificate-fetch). The API replaces the upload page, not the workflow or the agreement: run the register workflow as usual, and send the merchant the registration link to sign the agreement first. Unregistering stays the unregister workflow. Sandbox workspaces have no upload, as their sales are signed with a shared test certificate.
+In a [white-label](/workspace/white-label) setup, you can show the terms and collect the certificate in your own product, with the workspace's API token. [Fetch the EET terms](/api-ref/apps/gov-cz/terms-fetch) to show them to the merchant, [accept them](/api-ref/apps/gov-cz/terms-accept) on its behalf, send the certificate to the [Upload CA EET certificate](/api-ref/apps/gov-cz/certificate-upload) endpoint, and check the supplier with [Fetch registration](/api-ref/apps/gov-cz/certificate-fetch). The API replaces the link's pages, not the workflow: run the register workflow as usual, as it opens the approval the terms are accepted on. Unregistering stays the unregister workflow. Sandbox workspaces can accept the terms but have no upload, as their sales are signed with a shared test certificate.
 
 ## Unregister a supplier
 
-Run the unregister supplier workflow on the party. It removes the registration link, revokes the agreement, deletes the certificate Invopop keeps for the party's tax ID and its `eet-certificate` meta, and the party moves to the `void` state. Live sales of that supplier then fail with `supplier-not-registered` until it is registered again, and a sale being sent again stays queued until then.
+Run the unregister supplier workflow on the party. It removes the registration link, revokes the accepted terms, deletes the certificate Invopop keeps for the party's tax ID and its `eet-certificate` meta, and the party moves to the `void` state. Live sales of that supplier then fail with `supplier-not-registered` until it is registered again, and a sale being sent again stays queued until then.
 
 ## Errors
 
@@ -154,12 +151,11 @@ Run the unregister supplier workflow on the party. It removes the registration l
 | `entry-missing` | The entry the workflow runs on doesn't exist | Run the workflow on an existing party entry |
 | `envelope-invalid` | The entry doesn't hold a party | Run the workflow on the supplier's party |
 | `tax-id-missing` | The party has no Czech tax ID | Add the tax ID the certificate is issued to |
-| `approval-missing` | No agreement is open, or it isn't approved for the party's tax ID | Run the whole register workflow, which opens the agreement first |
-| `approval-rejected` | The agreement was rejected | Run the register workflow again for a new agreement |
-| `approval-canceled` | The agreement was canceled or revoked, as unregistering does | Run the register workflow again |
+| `approval-missing` | No approval is open, or the terms aren't accepted for the party's tax ID | Run the whole register workflow, which opens the approval first |
+| `approval-rejected` | The approval was rejected | Run the register workflow again |
+| `approval-canceled` | The approval was canceled or revoked, as unregistering does | Run the register workflow again |
 | `registration-link-missing` | The link was removed, as unregistering does | Run the register workflow again |
 | `certificate-unreadable` | The certificate kept for the party can't be opened | Unregister the supplier and register it again |
-| `live-registration-closed` | Live registration isn't open yet | Register the supplier again once it opens |
 | Any other code | The step's message says why | Follow the message, or contact [support](mailto:support@invopop.com) |
 
 At this point, you're ready to start recording sales for the merchant. Head over to [Recording sales with EET 2.0](/guides/cz-eet-sales) to continue.
