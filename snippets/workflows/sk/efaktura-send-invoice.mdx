@@ -1,0 +1,135 @@
+export const skEfakturaSendInvoiceWorkflow = {
+    "name": "Slovakia send invoice",
+    "description": "Report a Slovak invoice to the tax authority, then send it to the buyer and wait for their answer",
+    "schema": "bill/invoice",
+    "steps": [
+        {
+            "id": "abed3a5e-f3ae-11f1-b2a2-92000739e901",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "abed3aff-f3ae-11f1-b2f3-92000739e901",
+            "name": "Sign envelope",
+            "provider": "silo.close"
+        },
+        {
+            "id": "abed3b5f-f3ae-11f1-9e43-92000739e901",
+            "name": "Generate UBL document",
+            "provider": "ubl.generate",
+            "summary": "Peppol BIS Billing v3",
+            "config": {
+                "doc_type": "bis-invoice-v3",
+                "private": false,
+                "validate_ubl": true
+            }
+        },
+        {
+            "id": "abed3bfc-f3ae-11f1-926c-92000739e901",
+            "name": "Report invoice to the tax authority",
+            "provider": "peppol.send.tdd.outgoing",
+            "summary": "Slovakia (TDD-SK)",
+            "config": {
+                "profile": "sk"
+            }
+        },
+        {
+            "id": "abed3bb1-f3ae-11f1-b33b-92000739e901",
+            "name": "Send invoice and wait for the buyer's answer",
+            "provider": "peppol.send"
+        },
+        {
+            "id": "abed3c8d-f3ae-11f1-992f-92000739e901",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `sent`{.state .sent}",
+            "config": {
+                "state": "sent"
+            }
+        }
+    ],
+    "rescue": [
+        {
+            "id": "abe89f6d-f3ae-11f1-982b-92000739e901",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
+};
+
+```json Example Slovakia send invoice workflow
+{
+    "name": "Slovakia send invoice",
+    "description": "Report a Slovak invoice to the tax authority, then send it to the buyer and wait for their answer",
+    "schema": "bill/invoice",
+    "steps": [
+        {
+            "id": "abed3a5e-f3ae-11f1-b2a2-92000739e901",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "abed3aff-f3ae-11f1-b2f3-92000739e901",
+            "name": "Sign envelope",
+            "provider": "silo.close"
+        },
+        {
+            "id": "abed3b5f-f3ae-11f1-9e43-92000739e901",
+            "name": "Generate UBL document",
+            "provider": "ubl.generate",
+            "summary": "Peppol BIS Billing v3",
+            "config": {
+                "doc_type": "bis-invoice-v3",
+                "private": false,
+                "validate_ubl": true
+            }
+        },
+        {
+            "id": "abed3bfc-f3ae-11f1-926c-92000739e901",
+            "name": "Report invoice to the tax authority",
+            "provider": "peppol.send.tdd.outgoing",
+            "summary": "Slovakia (TDD-SK)",
+            "config": {
+                "profile": "sk"
+            }
+        },
+        {
+            "id": "abed3bb1-f3ae-11f1-b33b-92000739e901",
+            "name": "Send invoice and wait for the buyer's answer",
+            "provider": "peppol.send"
+        },
+        {
+            "id": "abed3c8d-f3ae-11f1-992f-92000739e901",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `sent`{.state .sent}",
+            "config": {
+                "state": "sent"
+            }
+        }
+    ],
+    "rescue": [
+        {
+            "id": "abe89f6d-f3ae-11f1-982b-92000739e901",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
+}
+```

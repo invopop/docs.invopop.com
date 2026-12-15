@@ -1,0 +1,131 @@
+---
+title: "eFaktúra issuing invoices guide"
+sidebarTitle: "Issuing invoices"
+description: Send Slovak invoices and credit notes over Peppol and report them to the Financial Administration.
+---
+
+import SendInvoiceWorkflow, { skEfakturaSendInvoiceWorkflow } from '/snippets/workflows/sk/efaktura-send-invoice.mdx';
+import WithdrawReportWorkflow, { skEfakturaWithdrawReportWorkflow } from '/snippets/workflows/sk/efaktura-withdraw-report.mdx';
+import ExampleAccordion from '/snippets/invoices/sk/accordion.mdx';
+import SlovakiaResources from '/snippets/tables/slovakia-resources.mdx';
+import FAQ from '/snippets/faqs/sk/composers/guide-efaktura-invoicing.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+Slovak e-invoices travel over the [Peppol](/guides/peppol) network as **Peppol BIS Billing 3.0** documents. For every domestic invoice, to a Slovak company or public body, the sender's provider also sends a short **tax report** with the invoice's tax data to the Financial Administration (FS SR).
+
+Invopop does both for you, in one workflow:
+
+1. It converts the GOBL invoice to Peppol BIS Billing 3.0.
+2. It sends the tax report to FS SR and waits for FS SR to accept it.
+3. It sends the invoice to the buyer over Peppol and waits for the buyer's provider to confirm it received the invoice, for up to 25 minutes.
+
+For onboarding suppliers, see the companion guide: [eFaktúra supplier registration](/guides/sk-efaktura-supplier). For the invoices your parties receive, see [eFaktúra receiving invoices](/guides/sk-efaktura-receiving).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Supplier** | Party registered in sandbox | Party registered in live |
+| **Tax report** | Sent to the FS SR test environment | Sent to FS SR |
+| **Peppol** | Peppol test network | Peppol production network |
+
+<Warning>
+  Slovakia is available in **sandbox** workspaces only for now. Live registration is waiting on the Financial Administration (FS SR), which has not yet given Invopop access to the Slovak central SMP, where Slovak companies are registered. Until it does, registering a party in a live workspace fails.
+</Warning>
+
+## Prerequisites
+
+- **A registered supplier**: follow the [eFaktúra supplier registration guide](/guides/sk-efaktura-supplier) to connect the Slovakia and Peppol apps and register the supplier.
+- **The [`eu-en16931-v2017` addon](https://docs.gobl.org/addons/eu-en16931-v2017)** declared in `$addons` on every invoice, so the European rules are checked before signing.
+- **A code on every invoice**: the send workflow signs the invoice as you upload it and doesn't number it, so give each invoice its own `code`, with a `series` if you use them.
+- **A customer with a Peppol address**: a Slovak company is addressed with the `0245` scheme and its DIČ, for example `0245:2022451233`. Put it in the customer's `inboxes` with the `peppol` key. You can find a customer's address with the [Peppol lookup](/guides/peppol).
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+<Step title="Create the send workflow">
+<Card iconType="duotone" title="Slovakia send invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=sk-send" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={skEfakturaSendInvoiceWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+    <SendInvoiceWorkflow />
+  </Tab>
+</Tabs>
+</Step>
+</Steps>
+
+## Send an invoice
+
+Upload the invoice as a silo entry and run the send workflow on it.
+
+<Info>The recommended approach for running jobs is to perform two steps: first upload the document to the [silo](/api-ref/silo/entries/create-an-entry-put), then [create a job](/api-ref/transform/jobs/create-a-job-post).</Info>
+
+The workflow's steps split the work:
+
+- **Generate UBL document** converts the signed invoice to Peppol BIS Billing 3.0 and checks it. An invoice that would be rejected fails here, before anything leaves Invopop.
+- **Report invoice to the tax authority** builds the tax report from the invoice and sends it to FS SR. The job stays queued until FS SR answers, which usually takes a moment. If FS SR rejects the report, the step fails with FS SR's reasons and the invoice is not sent.
+- **Send invoice and wait for the buyer's answer** sends the invoice to the buyer's provider. For a Slovak buyer, the job then stays queued until the buyer's provider confirms it received the invoice. If it rejects the invoice, the step fails with the reason it gave. If no answer arrives within 25 minutes, the step fails.
+
+When the job finishes, the invoice is in the `sent` state. The Peppol document is stored on the entry, so you can always download exactly what the buyer received.
+
+### Which invoices are reported
+
+The tax report step only reports **domestic invoices**, where both the supplier and the customer have an address in Slovakia. The customer can be a company (B2B) or a public body (B2G). For any other invoice, such as one to a buyer in another country, the step is skipped and the invoice is sent as usual. You can use the same workflow for all your Slovak suppliers' invoices.
+
+### Running the workflow again
+
+Each run of the workflow starts from the beginning, so check how far the last one got:
+
+- **The report failed:** the invoice was not sent, so you can run the workflow again. The invoice is reported again as a resubmission.
+- **The invoice was already sent:** don't run the workflow again, because the buyer would receive the invoice a second time. The tax report step skips an invoice FS SR already accepted, but the send step sends it again.
+
+To change the number, issue date or type of an invoice that was already reported, withdraw its report first and issue a new invoice.
+
+### When the buyer rejects an invoice
+
+If the buyer's provider rejects an invoice, or the invoice never reaches the buyer, the tax report has already reached FS SR. Tell FS SR to disregard it by running the withdraw workflow on the same invoice. Then fix the invoice and send it again as a new invoice.
+
+<Card iconType="duotone" title="Slovakia withdraw report workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=sk-withdraw" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={skEfakturaWithdrawReportWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+    <WithdrawReportWorkflow />
+  </Tab>
+</Tabs>
+
+## Example invoices
+
+<ExampleAccordion />
+
+## FAQ
+
+<FAQ />
+
+More available in our [Slovakia FAQ](/faq/slovakia) section
+
+---
+
+<SlovakiaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Slovakia →
+</Card>
