@@ -8,6 +8,7 @@ import FranceResources from '/snippets/tables/france-resources.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 import SendInvoiceWorkflow, { frPaSendInvoiceWorkflow } from '/snippets/workflows/fr/pa-send-invoice.mdx';
 import ReceiveInvoiceWorkflow, { frPaReceiveInvoiceWorkflow } from '/snippets/workflows/fr/pa-receive-invoice.mdx';
+import PpfResponsesWorkflow, { frPaPpfResponsesWorkflow } from '/snippets/workflows/fr/pa-ppf-responses.mdx';
 import Flow2Accordion from '/snippets/invoices/fr/flow-2-accordion.mdx';
 import FAQ from '/snippets/faqs/fr/composers/guide-pa-invoicing.mdx';
 
@@ -41,6 +42,8 @@ The **Forward document to PPF** step transmits to the PPF the F1 copy of the inv
 
 For invoices, the **Forward document to PPF** step stays queued until the PPF has acknowledged both the F1 copy and the `200` status, and completes only once the PPF has accepted both. If the PPF rejects either, the step fails and the job's [faults](/api-ref/transform/jobs/fetch-a-job#response-faults) carry the PPF's reasons. A job that gets past this step, or a workflow state set after it, therefore tells you through the API that the invoice is on record with the PPF. The [E-Invoicing Flow 2](#reading-submitted-invoices) tab shows the same outcome per invoice.
 
+To let the send workflow finish without waiting for the PPF, configure a [PPF responses workflow](#ppf-responses-workflow) instead.
+
 <Card iconType="duotone" title="PPF send invoice" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-pa-send-invoice" horizontal>
   Add to my workspace →
 </Card>
@@ -64,7 +67,7 @@ What to do next depends on where the send stopped.
 | Where the send stops | What to do |
 |---|---|
 | **Record outgoing document for e-invoicing** step. For example, the buyer's SIREN or Peppol address isn't in the Annuaire, or your party isn't registered. | Nothing is recorded or sent, and there is no <Badge color="gray">213</Badge>. The job's [faults](/api-ref/transform/jobs/fetch-a-job#response-faults) carry the reasons. Fix the data on the same entry and run the workflow again. The invoice number stays free. |
-| **Forward document to PPF** step. The PPF rejects the F1 copy or the `200` status. | The invoice stays recorded. Fix the data and run the workflow again on the **same** entry. The record step clears the rejection, and the forward step sends again. A new entry with the same number is refused with "already recorded … re-record from that entry". |
+| **Forward document to PPF** step, or your [PPF responses workflow](#ppf-responses-workflow) with code `rejected`. The PPF rejects the F1 copy or the `200` status. | The invoice stays recorded. Fix the data and run the workflow again on the **same** entry. The record step clears the rejection, and the forward step sends again. A new entry with the same number is refused with "already recorded … re-record from that entry". |
 | After delivery. The buyer's platform returns a <Badge color="gray">213</Badge> *Rejetée*, or the buyer a <Badge color="red">210</Badge> *Refusée*. | The status arrives through your [receive workflow](#receiving). Reverse the invoice in your accounts with an internal credit note (*avoir interne*). It is never sent and creates no F1. Then issue a new invoice with a new number. |
 
 A PPF rejection of the invoice number itself is an exception. Examples are a duplicate number or a number that is too long. A re-run sends the same number again, so the PPF rejects it again. Contact support before you issue a new invoice.
@@ -75,6 +78,28 @@ Once the PPF has accepted the invoice, a re-run is refused with "cannot re-recor
 
 * **Console:** open the entry, click **Edit**, remove the signatures, correct the document, then **Build** and **Save**. Then run the workflow. See [Editing documents](/console/doc-edit).
 * **API:** [update the entry](/api-ref/silo/entries/update-an-entry) with a `PATCH` that removes `sigs` and `head.stamps`. Then send the corrected document with `sign: true`. Then create a new job with the same `silo_entry_id`.
+
+#### PPF responses workflow
+
+By default, the **Forward document to PPF** step waits for the PPF's answers. Select a workflow under **PPF responses workflow** in the France app's configuration to handle them separately instead:
+
+* Forward document to PPF, for invoices and statuses, completes as soon as the document is sent to the PPF.
+* Each answer from the PPF then starts the responses workflow on the entry of the invoice or status it concerns: the transport acknowledgement of the F1 copy and of its `200` status, the PPF's business acknowledgement of the F1 copy, and the PPF's rejection of a forwarded status. An invoice can run the workflow several times, once per answer.
+
+The workflow must include the Process PPF response step. It records the answer, updating the invoice or status's PPF status, and stores the PPF's business acknowledgement on the invoice's entry as `business-ack.xml`. The step completes with code `accepted` or `rejected`, with the PPF's reasons in the message, so you can branch on the code with [workflow conditions](/console/workflow-conditions). The PPF's verdict never fails the step.
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={frPaPpfResponsesWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    <PpfResponsesWorkflow />
+  </Tab>
+</Tabs>
+
+<Note>
+Send jobs still waiting for the PPF when the setting is selected are no longer woken by its answers. They complete when they next run on their own schedule. E-reporting (flux 10) is not affected: **Send reporting document to PPF** still waits for the PPF's answer.
+</Note>
 
 ### Receiving
 
@@ -232,7 +257,7 @@ The PPF status column tracks the copy forwarded to the tax authority:
 | <Badge color="red">Rejected</Badge> | The PPF rejected the document. |
 | <Badge color="blue">Exempt</Badge> | Outside the mandate; nothing was sent, and nothing will be. |
 
-To get the same outcome through the API, read the send job: the **Forward document to PPF** step only completes once the PPF has accepted the F1 copy and the `200` status, and fails with the PPF's reasons otherwise (see [Sending](#sending)).
+To get the same outcome through the API, read the send job: the **Forward document to PPF** step only completes once the PPF has accepted the F1 copy and the `200` status, and fails with the PPF's reasons otherwise (see [Sending](#sending)). With a [PPF responses workflow](#ppf-responses-workflow), read the response jobs instead.
 
 <Note>
 Clicking the Invoice code looks up all associated statuses on the **E-Invoicing Flow 6** tab, filtered by the Invoice ID.
