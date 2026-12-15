@@ -49,8 +49,9 @@ paths:
       summary: Upload CA EET certificate
       description: |-
         Registers the supplier in a party silo entry with its CA EET
-        certificate, through the same checks as the hosted upload page, and
-        returns the registration. The answer never names the tax ID.
+        certificate, through the same checks as the hosted upload page, in
+        place of any certificate kept, and returns the registration. The
+        answer never names the tax ID.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
       requestBody:
@@ -72,8 +73,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/SandboxWorkspace"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "422":
@@ -162,11 +161,11 @@ components:
         error:
           type: string
           description: Human-readable description of the error, in English.
-          example: "a certificate is kept for the supplier already; to replace it, unregister the supplier and register it again"
+          example: "the password doesn't open the certificate file"
         code:
           type: string
           description: The code of the refusal, when it has one, to show your own message.
-          example: "certificate-kept"
+          example: "certificate-password-wrong"
 
   responses:
     BadRequest:
@@ -201,17 +200,6 @@ components:
         The workspace is a sandbox (`sandbox-workspace`). Sandbox sales are
         signed with a shared test certificate, so a sandbox workspace keeps
         no certificate.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-
-    Conflict:
-      description: |-
-        A certificate is kept for the supplier, valid or expired
-        (`certificate-kept`). To replace it, run the unregister workflow,
-        then the whole registration workflow again, which signs a new
-        agreement, and upload the new certificate.
       content:
         application/json:
           schema:
