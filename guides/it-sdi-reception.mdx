@@ -22,6 +22,12 @@ Detailed information about the SDI-specific extensions can be found in:
 - [Italy SDI FatturaPA v1.x Addon Documentation](https://docs.gobl.org/addons/it-sdi-v1)
 - [Italy Tax Regime Documentation](https://docs.gobl.org/regimes/it)
 
+Before Invopop registers a company to receive its invoices, Invopop approves it. The company's legal representative completes an onboarding that shows who can act for the company, and the registration workflow continues once the company is approved.
+
+<Warning>
+The approval is recommended now and **required from 15 March 2027**. From that date, registration fails for a company that is not approved. If your registration workflow was created before the approval steps were added, add **Register party for approval** and **Wait for party approval** before **Register party with SDI**, as in the [registration workflow](#setup) below.
+</Warning>
+
 | - | Sandbox | Live |
 |---|---|---|
 | **Deliveries** | Only invoices you send to yourself, looped back | Real invoices from your suppliers |
@@ -30,17 +36,9 @@ Detailed information about the SDI-specific extensions can be found in:
 
 <Info>In sandbox, set the configuration of the **Wait for party approval** step to `{"response": "reject"}` to test a rejection.</Info>
 
-## Party approval
-
-Before Invopop registers a company to receive its invoices, Invopop approves it. The company's legal representative completes an onboarding that shows who can act for the company, and the registration workflow continues once the company is approved.
-
-<Warning>
-The approval is recommended now and **required from 15 March 2027**. From that date, registration fails for a company that is not approved. If your registration workflow was created before the approval steps were added, add **Register party for approval** and **Wait for party approval** before **Register party with SDI**, as in the [registration workflow](#setup) below.
-</Warning>
-
 ## Prerequisites
 
-- **An Italian VAT number** (*partita IVA*) **or a *codice fiscale*** on the party.
+- **An Italian VAT number** (*partita IVA*) **or a *codice fiscale*** on the party. If the party has both, Invopop registers the VAT number, so the *codice fiscale* alone is for a company without a *partita IVA*.
 - **The legal representative**, with their name, role (for example *Amministratore unico*) and email, and a photo of their ID card or passport.
 - **A proof of ownership**: a document that shows that the legal representative can act for the company, such as an extract from the *Registro delle imprese* (*visura camerale*). A company that is not in the *Registro delle imprese* can use its VAT number certificate (*certificato di attribuzione della partita IVA*).
 
@@ -77,11 +75,11 @@ This workflow has the company approved, then claims its fiscal identity for your
   </Tab>
 </Tabs>
 
-The party entry must carry an Italian VAT number or a *codice fiscale* — registration fails with a clear error otherwise. Re-running it on an already-registered company is safe: a company that is approved and unchanged skips the onboarding.
+The party entry must carry an Italian VAT number or a *codice fiscale*, or registration fails with a clear error. Re-running it on an already-registered company is safe: a company that is approved and unchanged skips the onboarding.
 </Step>
 
 <Step title="Set up the import workflow">
-This workflow runs on every invoice SDI delivers. Extend it freely — generate a PDF, notify your systems through a webhook, push the invoice into an ERP.
+This workflow runs on every invoice SDI delivers. Extend it freely: generate a PDF, notify your systems through a webhook, or push the invoice into an ERP.
 
 <Card iconType="duotone" title="Italy import invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=it-italy-import-invoice" horizontal>
   Add to my workspace →
@@ -103,7 +101,7 @@ Navigate to **Configuration** → **Apps**, find the **Italy** app, click **Conf
 
 <Step title="Register the recipient code with the tax authority (live only)">
   <Note>
-    Skip this in sandbox — there is no tax authority to tell.
+    Skip this in sandbox, where there is no tax authority to tell.
   </Note>
 
 For each company that should receive through Invopop, register Invopop's recipient code (*codice destinatario*) at Agenzia delle Entrate:
@@ -185,15 +183,15 @@ To use your own pages instead of the onboarding link, call the [Italy app API](/
 
 Every delivery goes through three stages.
 
-1. **Receive.** SDI posts the invoice to Invopop, which stores the original FatturaPA file and its delivery metadata before doing anything else, then acknowledges the delivery. Once acknowledged, SDI considers the invoice delivered and will not send it again — which is why the original bytes are stored first. Repeat deliveries of the same invoice are recognised by SDI's delivery identifier and never duplicate.
+1. **Receive.** SDI posts the invoice to Invopop, which stores the original FatturaPA file and its delivery metadata before doing anything else, then acknowledges the delivery. Once acknowledged, SDI considers the invoice delivered and will not send it again, which is why the original bytes are stored first. Repeat deliveries of the same invoice are recognised by SDI's delivery identifier and never duplicate.
 
 2. **Route.** Invopop reads the addressee's fiscal ID out of the invoice itself and looks it up among the registered companies. On a match, it starts your import workflow in the owning workspace. An invoice addressed to a company nobody registered is held rather than lost, but it is not processed until that is resolved.
 
 3. **Import.** The import step converts the FatturaPA document into a GOBL invoice and creates the entry, attaching the original file exactly as delivered (`sdi-inbound-invoice`), the XML extracted from it for signed deliveries (`sdi-inbound-extracted`), and SDI's delivery metadata (`sdi-inbound-metadata`). SDI's identifier for the invoice is stored in the `sdi-inbound-id` meta key.
 
-Received invoices appear in your **Expenses** folder. If conversion fails, the step returns `KO`, but the original file stays stored — the invoice can be re-processed later without SDI needing to redeliver it.
+Received invoices appear in your **Expenses** folder. If conversion fails, the step returns `KO`, but the original file stays stored, so the invoice can be re-processed later without SDI needing to redeliver it.
 
-Italian preservation rules cover the invoices you receive as well as the ones you issue. Add the **Archive document** step after the import step to preserve each one — see the [Archiving](/guides/it-sdi-archiving) guide.
+Italian preservation rules cover the invoices you receive as well as the ones you issue. Add the **Archive document** step after the import step to preserve each one. See the [Archiving](/guides/it-sdi-archiving) guide.
 
 ## Unregistering a company
 
@@ -212,7 +210,7 @@ Registering a tax ID claims it for a single party record, and only one party per
   </Tab>
 </Tabs>
 
-The unregister action turns off receiving and clears the company's registration, freeing the tax ID to be claimed again — from another party record in the same workspace, or from a different workspace. Running it on a company that is not registered skips rather than fails, so it is safe to re-run.
+The unregister action turns off receiving and clears the company's registration, freeing the tax ID to be claimed again, from another party record in the same workspace, or from a different workspace. Running it on a company that is not registered skips rather than fails, so it is safe to re-run.
 
 The **Withdraw party approval** step then cancels an onboarding in progress, or revokes an approval, and removes Invopop's signature from the party. The `proof_of_ownership` file stays on the entry. A new registration afterwards starts a new onboarding, also when the party did not change.
 
@@ -235,7 +233,7 @@ The recipient code registration at Agenzia delle Entrate is separate and stays i
 | **Wait for party approval** fails with `approval rejected: …` | A check failed when the company confirmed, for example on the ID document. Run the registration workflow again, and the company completes a new onboarding. |
 | **Wait for party approval** fails with `the party changed after approval …` | The party was edited after it was approved. Run the registration workflow again. |
 | The onboarding link says it is not valid | A newer run of the registration workflow replaced it, or the party's fiscal ID changed. Use the link in the entry's `approval-link` meta, and run the registration workflow again if the fiscal ID changed. |
-| An expected invoice never arrives | The company was not registered before the delivery, so the invoice is being held — or the supplier addressed it to a different recipient code. Check the company's reception settings at the tax authority. |
+| An expected invoice never arrives | The company was not registered before the delivery, so the invoice is being held, or the supplier addressed it to a different recipient code. Check the company's reception settings at the tax authority. |
 | The import step fails with `KO` | The document has a structure the converter does not handle yet. The original file is retained, so the import can be replayed after a fix. |
 
 ## FAQ
