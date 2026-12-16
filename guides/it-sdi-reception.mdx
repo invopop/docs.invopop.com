@@ -41,10 +41,11 @@ The approval is recommended now and **required from 15 March 2027**. From that d
 - **An Italian VAT number** (*partita IVA*) **or a *codice fiscale*** on the party. If the party has both, Invopop registers the VAT number, so the *codice fiscale* alone is for a company without a *partita IVA*.
 - **The legal representative**, with their name, role (for example *Amministratore unico*) and email, and a photo of their ID card or passport.
 - **A proof of ownership**: a document that shows that the legal representative can act for the company, such as an extract from the *Registro delle imprese* (*visura camerale*). A company that is not in the *Registro delle imprese* can use its VAT number certificate (*certificato di attribuzione della partita IVA*).
+- **In live workspaces, access to the company's account** on the [tax authority's portal](https://ivaservizi.agenziaentrate.gov.it/portale/), to set Invopop's recipient code.
 
 ## Setup
 
-Receiving takes more setup than sending. Invopop needs to know which companies belong to your workspace, and the tax authority needs to know that those companies receive through Invopop.
+Do this once per workspace. Each company is then registered as described in [Register a company](#register-a-company).
 
 <Steps>
 <Step title="Connect the Italy app">
@@ -60,7 +61,7 @@ Receiving takes more setup than sending. Invopop needs to know which companies b
   This is the same party shape used when you invoice a company, so the example carries an `it-sdi-code` inbox. Registration ignores it: it identifies the company fiscally, and once registered the company receives through Invopop's own recipient code, `BDCS3JD`.
 </Accordion>
 
-This workflow has the company approved, then claims its fiscal identity for your workspace and enables certified archiving for it.
+This workflow has the company approved, then registers it in Invopop to receive its invoices and enables certified archiving for it.
 
 <Card iconType="duotone" title="Italy register party workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=it-italy-register-party" horizontal>
   Add to my workspace →
@@ -99,27 +100,11 @@ This workflow runs on every invoice SDI delivers. Extend it freely: generate a P
 Navigate to **Configuration** → **Apps**, find the **Italy** app, click **Configure**, and select the import workflow you just created. It will run automatically whenever an invoice arrives.
 </Step>
 
-<Step title="Register the recipient code with the tax authority (live only)">
-  <Note>
-    Skip this in sandbox, where there is no tax authority to tell.
-  </Note>
-
-For each company that should receive through Invopop, register Invopop's recipient code (*codice destinatario*) at Agenzia delle Entrate:
-
-1. Go to the [tax authority's portal](https://ivaservizi.agenziaentrate.gov.it/portale/) and log in with credentials for the company being registered.
-2. Open the **Fatture e Corrispettivi** section.
-3. Under **Fatturazione elettronica**, choose **Registrazione delle modalità di ricezione della fattura elettronica**.
-4. Select the *Codice Destinatario* option and enter `BDCS3JD`.
-5. Click **Conferma**.
-
-<Tip>
-The recipient code is a routing address: it tells SDI where to deliver the company's incoming invoices. Suppliers who address an invoice to an old code will not reach you, so tell the company's suppliers whenever it changes.
-</Tip>
-</Step>
-
 </Steps>
 
 ## Register a company
+
+Do this for each company that receives through Invopop.
 
 <Steps>
   <Step title="Upload the company">
@@ -136,18 +121,35 @@ The recipient code is a routing address: it tells SDI where to deliver the compa
   <Step title="Wait for the approval">
     When the company confirms, the onboarding is decided at once and the workflow continues. The **Wait for party approval** step stores the approved party, countersigned by Invopop, as a new version of the entry, and the proof of ownership as the file `proof_of_ownership` in the entry's **Files** tab. If the onboarding is rejected, the workflow fails with the reason and the state changes to <Badge color="red">Error</Badge>.
   </Step>
-  <Step title="The company is registered">
-    The **Register party with SDI** and **Register party for e-archiving** steps register the company, and the state changes to <Badge color="green">Registered</Badge>.
+  <Step title="The company is registered in Invopop">
+    The **Register party with SDI** step claims the company's fiscal ID for your workspace, so the invoices SDI delivers for it start your import workflow. The **Register party for e-archiving** step enables certified preservation for the company. The state then changes to <Badge color="green">Registered</Badge>.
+
+    This registers the company in Invopop only. Until the next step, SDI still delivers its invoices wherever the company receives them today.
+  </Step>
+  <Step title="Set the recipient code at the tax authority (live only)">
+    <Note>
+    Skip this in sandbox, where there is no tax authority to tell.
+    </Note>
+
+    Register Invopop's recipient code (*codice destinatario*) for the company at Agenzia delle Entrate:
+
+    1. Go to the [tax authority's portal](https://ivaservizi.agenziaentrate.gov.it/portale/) and log in with credentials for the company being registered.
+    2. Open the **Fatture e Corrispettivi** section.
+    3. Under **Fatturazione elettronica**, choose **Registrazione delle modalità di ricezione della fattura elettronica**.
+    4. Select the *Codice Destinatario* option and enter `BDCS3JD`.
+    5. Click **Conferma**.
+
+    <Tip>
+    The recipient code is a routing address: it tells SDI where to deliver the company's incoming invoices. Suppliers who address an invoice to an old code will not reach you, so tell the company's suppliers whenever it changes.
+    </Tip>
+
+    Doing this last means SDI starts delivering to Invopop only once the company is registered here, so no invoice is held.
   </Step>
 </Steps>
 
 <Note>
   An approval covers the party as it was when it was approved. If the party changes after the approval, the **Wait for party approval** step fails with `the party changed after approval`. Run the registration workflow again, and the company completes a new onboarding. Each run opens a new onboarding link, and older links stop working.
 </Note>
-
-<Warning>
-In live workspaces both halves are needed: the recipient code registered at Agenzia delle Entrate, and the registration workflow run in Invopop. Sending never required either.
-</Warning>
 
 ### Complete the onboarding via the API
 
