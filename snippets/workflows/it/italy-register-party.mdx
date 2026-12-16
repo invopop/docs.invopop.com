@@ -1,8 +1,29 @@
 export const itRegisterPartyWorkflow = {
     "name": "Italy register party",
-    "description": "Register a company to receive invoices and enable archiving",
+    "description": "Approve a company, then register it to receive invoices and enable archiving",
     "schema": "org/party",
     "steps": [
+        {
+            "id": "b57d0357-f8b5-11f1-81ed-42010a0a0008",
+            "name": "Register party for approval",
+            "provider": "gov-it.register.approval",
+            "notes": "Publishes the approval link"
+        },
+        {
+            "id": "b5854b99-f8b5-11f1-a797-42010a0a0008",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "b5854c5d-f8b5-11f1-981d-42010a0a0008",
+            "name": "Wait for party approval",
+            "provider": "gov-it.wait.approval",
+            "notes": "Pauses until the company completes the approval and it is approved"
+        },
         {
             "id": "d0a624c0-7ab3-11f1-bcdd-79d761bdaace",
             "name": "Register party with SDI",
@@ -14,17 +35,57 @@ export const itRegisterPartyWorkflow = {
             "name": "Register party for e-archiving",
             "provider": "gov-it.archive.register",
             "summary": "Enable certified preservation for this company"
+        },
+        {
+            "id": "b5854cb7-f8b5-11f1-ba29-42010a0a0008",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `registered`{.state .registered}",
+            "config": {
+                "state": "registered"
+            }
         }
     ],
-    "rescue": []
+    "rescue": [
+        {
+            "id": "b5854cfd-f8b5-11f1-8ffb-42010a0a0008",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
 };
 
 ```json Italy register party workflow
 {
     "name": "Italy register party",
-    "description": "Register a company to receive invoices and enable archiving",
+    "description": "Approve a company, then register it to receive invoices and enable archiving",
     "schema": "org/party",
     "steps": [
+        {
+            "id": "b57d0357-f8b5-11f1-81ed-42010a0a0008",
+            "name": "Register party for approval",
+            "provider": "gov-it.register.approval",
+            "notes": "Publishes the approval link"
+        },
+        {
+            "id": "b5854b99-f8b5-11f1-a797-42010a0a0008",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "b5854c5d-f8b5-11f1-981d-42010a0a0008",
+            "name": "Wait for party approval",
+            "provider": "gov-it.wait.approval",
+            "notes": "Pauses until the company completes the approval and it is approved"
+        },
         {
             "id": "d0a624c0-7ab3-11f1-bcdd-79d761bdaace",
             "name": "Register party with SDI",
@@ -36,8 +97,27 @@ export const itRegisterPartyWorkflow = {
             "name": "Register party for e-archiving",
             "provider": "gov-it.archive.register",
             "summary": "Enable certified preservation for this company"
+        },
+        {
+            "id": "b5854cb7-f8b5-11f1-ba29-42010a0a0008",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `registered`{.state .registered}",
+            "config": {
+                "state": "registered"
+            }
         }
     ],
-    "rescue": []
+    "rescue": [
+        {
+            "id": "b5854cfd-f8b5-11f1-8ffb-42010a0a0008",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        }
+    ]
 }
 ```
