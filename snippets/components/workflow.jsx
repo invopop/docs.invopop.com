@@ -49,6 +49,7 @@ export const WorkflowDiagram = ({ workflow }) => {
     "gov-dk": "https://assets.invopop.com/flags/dk.svg",
     "gov-fi": "https://assets.invopop.com/flags/fi.svg",
     "gov-fr": "https://assets.invopop.com/flags/fr.svg",
+    "gov-it": "https://assets.invopop.com/flags/it.svg",
     "gov-sk": "https://assets.invopop.com/flags/sk.svg",
     "chorus-pro": "https://assets.invopop.com/apps/chroruspro/icon.svg",
     "gov-es": "https://assets.invopop.com/apps/gov-es/icon.svg",
