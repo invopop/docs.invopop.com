@@ -94,7 +94,7 @@ Every invoice uses the [`hr-fiskal-b2c-v1`](https://docs.gobl.org/addons/hr-fisk
 | Field | What to give |
 |---|---|
 | `$addons` | `["hr-fiskal-b2c-v1"]` |
-| `issue_date`, `issue_time` | The date and time of the sale, in Croatian time. Both are required, and Invopop does not fill them in: they are part of the ZKI. |
+| `issue_date`, `issue_time` | The date and time of the sale, always in Croatian local time (Europe/Zagreb), whatever the time zone of your system. Both are required, and Invopop does not fill them in: they are part of the ZKI. CIS refuses a time in the future and a date more than 30 days old. |
 | `supplier.tax_id` | The supplier's OIB, with country `HR`. Also for a supplier that is not registered for VAT. |
 | `supplier.ext.hr-fiskal-vat-status` | `registered` or `not-registered`: whether the supplier is registered for VAT. Required. |
 | `supplier.ext.hr-fiskal-premises` | The label of the business premises registered in ePorezna, up to 20 letters and digits. Required. |
@@ -105,6 +105,10 @@ Every invoice uses the [`hr-fiskal-b2c-v1`](https://docs.gobl.org/addons/hr-fisk
 | `customer` | Leave it out for a consumer. A Croatian business that pays in cash or by card must be named, with a Croatian tax ID that holds its OIB. |
 
 Each invoice carries its own copy of the supplier, so give the labels of the premises and the device that made that sale. CIS does not refuse a wrong label.
+
+### Prices
+
+Give the line prices without VAT, as the examples do. This is the recommended way: GOBL then calculates the VAT from the prices that your system holds. `tax.prices_include: VAT` also works, for a till that holds only prices with VAT. But GOBL must then take VAT out of prices rounded to the cent, and a VAT base or amount can differ by a cent from your own figures.
 
 ### Consumption tax and fees
 
