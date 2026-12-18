@@ -218,7 +218,12 @@ The whole registration process can also be completed programmatically. This is u
     | `pin` | Yes | The supplier's AdE portal PIN. |
     | `email` | No | Email address to receive AdE notifications. Updates the supplier party if changed. |
 
-    A `200` response means the registration is complete and the post-registration workflow configured in the app will be launched. A `400` response means the request can't be accepted as sent, and the body, `{"error": "<message>"}`, says why: the link is invalid or expired, a required field is missing, the `fiscal_id` doesn't match the supplier's Partita IVA (the message shows both values), or the supplier was unregistered after the link was created. In that last case, run the registration workflow again and use the new link.
+    A `200` response means the registration is complete and the post-registration workflow configured in the app will be launched. Errors are returned as `{"error": "<message>"}`, and the message says what went wrong:
+
+    - A `400` response means the request can't be accepted as sent: the link is invalid or expired, a required field is missing, the `fiscal_id` doesn't match the supplier's Partita IVA (the message shows both values), the supplier was unregistered after the link was created, or our local partner rejected the _codice fiscale_, password or PIN. If the supplier was unregistered, run the registration workflow again and use the new link.
+    - A `500` response means the request failed on our side or our local partner's, and can be retried. If the message says the credentials were saved but the follow-up workflow couldn't be started, submit the same request again.
+
+    While the supplier is registered, the outcome of each submission is recorded on their silo entry, in the `meta` row where the `key` is `registration-attempt`. You can check it in the Console or by [fetching the silo entry](/api-ref/silo/entries/fetch-an-entry).
 
     The same endpoint can be called again with the same link to update the supplier's credentials when they expire.
   </Step>
