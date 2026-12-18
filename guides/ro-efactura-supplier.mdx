@@ -48,6 +48,20 @@ To register a party with RO e-Factura, you will need:
   ANAF signs in with the same certificate in both environments, so even sandbox registrations need a real certificate with SPV access. Only the invoices are kept apart: in sandbox, they go to ANAF's test environment.
 </Note>
 
+### One workspace per party
+
+<Warning>
+  A party can only be registered in **one workspace at a time**, across all Invopop workspaces, sandbox and live included. Registering a CIF that is already registered in another workspace fails with `party belongs to a different workspace`.
+</Warning>
+
+This comes from a limitation on ANAF's side: its authorization doesn't separate test from production. The certificate holder signs in on the same ANAF site for both, and ANAF doesn't issue separate credentials for each environment. Invopop therefore keeps a single pair of credentials per party, used by one workspace.
+
+To move a party from sandbox to live, or between any two workspaces:
+
+1. [Unregister the party](#unregister-a-supplier) in the workspace where it is registered.
+2. Run the **RO register party** workflow on the party in the new workspace.
+3. Accept the terms and complete the ANAF authorization again.
+
 ## Setup
 
 All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
@@ -158,6 +172,10 @@ Use the [Create an entry](/api-ref/silo/entries/create-an-entry-put) endpoint to
 Use the company's Romanian CIF and address. The county goes in `state` as its ISO 3166-2:RO code (`B` for Bucharest) and, in Bucharest, the sector goes in `locality`:
 
 <Supplier />
+
+<Warning>
+  Replace the example CIF `12345674` with the party's own CIF. The example is most likely already registered in another workspace, so registering it would fail with `party belongs to a different workspace`.
+</Warning>
 
 In the Console, click <kbd>Build</kbd>, ensure there are no errors, and click <kbd>Save</kbd>. The party appears with an `Empty` state.
 
