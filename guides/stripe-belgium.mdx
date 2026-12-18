@@ -1,0 +1,71 @@
+---
+title: "Stripe in Belgium"
+sidebarTitle: "Belgium"
+icon: "https://assets.invopop.com/flags/be.svg"
+description: "Send Peppol e-invoices from Stripe to Belgian customers"
+---
+
+import PeppolExample from '/snippets/workflows/stripe/peppol.mdx'
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+import { stripePeppolWorkflow } from '/snippets/workflows/stripe/peppol.mdx';
+
+Belgium uses the Peppol network for B2B e-invoicing, mandatory since January 2026. The format is Peppol BIS Billing UBL. This workflow sends each finalized Stripe invoice over Peppol. Its modify steps reshape the parts of a Stripe invoice that Peppol validation rejects.
+
+This guide assumes you have connected the Stripe app and completed the general setup. See the [Stripe overview](/guides/stripe) first if you haven't.
+
+**Required apps:** [Peppol](/apps/peppol), [OASIS UBL](/apps/oasis-ubl)
+
+<Info>
+  Before processing any invoices, register your supplier on the Peppol network through Invopop. See the [Peppol guide](/guides/peppol) for the registration steps, and the [Belgium Peppol guide](/guides/be-peppol) for Belgian details.
+</Info>
+
+## Workflow
+
+<Card iconType="duotone" title="Stripe - Peppol invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=stripe-peppol" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={stripePeppolWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+    <PeppolExample />
+  </Tab>
+</Tabs>
+
+The workflow has no notification step. Add one to its error handling, as described in [Get notified of failures](/guides/stripe#monitor-invoice-processing).
+
+## Peppol participant IDs
+
+Every Peppol invoice carries a participant ID for the supplier and one for the customer. Stripe has no field for either, so the workflow finds both on the Peppol network with two **Lookup Peppol participant** steps.
+
+| Party | Where the ID comes from | What to set in Stripe |
+| --- | --- | --- |
+| Supplier | Derived from your default tax ID for invoices | The same tax ID you registered on Peppol through Invopop |
+| Customer | Derived from the customer's tax ID | The customer's tax ID, such as their Belgian VAT number |
+
+The lookup derives each ID with the country's default scheme only. For a Belgian VAT number that is `0208`: `BE0123456789` gives `0208:0123456789`. A party registered under another scheme only is not found. The schemes are explained in the [Belgium FAQ](/faq/belgium).
+
+If the ID is not registered, the step fails with `party not found in peppol network` and the job goes to error handling. Check that the tax ID in Stripe is correct and that the party is registered on Peppol under the default scheme.
+
+## Other Peppol countries
+
+The same workflow works for suppliers and customers in other Peppol countries. The lookup uses each country's default scheme, as in Belgium.
+
+## FAQ
+
+Peppol and Belgian e-invoicing questions are in the [Belgium FAQ](/faq/belgium).
+Questions about the Stripe app are in the [Stripe guide FAQ](/guides/stripe#faq).
+
+---
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about your Stripe integration →
+</Card>
