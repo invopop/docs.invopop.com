@@ -190,17 +190,17 @@ These must be in place in Chargebee:
 
     **3. Leitweg-ID as the buyer reference (ordering code)**
 
-    German public sector customers require their **Leitweg-ID** as the buyer reference on the invoice. Invopop maps the buyer reference to the ordering code. Set the Leitweg-ID on each public sector customer in Chargebee, with the `cf_gobl_ordering` custom field:
+    German public sector customers require their **Leitweg-ID** as the buyer reference on the invoice. Invopop maps the buyer reference to the ordering code. Set the Leitweg-ID on each public sector customer in Chargebee, as plain text in the `cf_gobl_ordering_code` custom field, for example `991-12345678-06`.
 
-    ```json
-    {"code": "991-12345678-06"}
-    ```
+    <Note>
+      The older `cf_gobl_ordering` field, which takes JSON such as `{"code": "991-12345678-06"}`, still works. If a customer has both, `cf_gobl_ordering_code` wins.
+    </Note>
 
     Use the Leitweg-ID that the authority gives you. It can differ from the authority's Peppol ID. Do not use the PO number of a subscription for it, because a PO number can change at renewal.
 
-    When the invoice has no buyer reference, the **Map PO to ordering code** step uses the PO number, because XRechnung requires one (BR-DE-15). The step skips customers with a `0204` Peppol inbox, so an invoice to such a customer without `cf_gobl_ordering` fails.
+    When the invoice has no buyer reference, the **Map PO to ordering code** step uses the PO number, because XRechnung requires one (BR-DE-15). The step skips customers with a `0204` Peppol inbox, so an invoice to such a customer without `cf_gobl_ordering_code` fails.
 
-    Set `cf_gobl_ordering` also for a public authority that receives its invoices by email. It has no `0204` inbox, so without `cf_gobl_ordering` the step uses the PO number. Credit notes take the PO number from the subscription, not from the original invoice. A B2B credit note whose subscription has no PO number needs `cf_gobl_ordering` on the customer, or it fails BR-DE-15.
+    Set `cf_gobl_ordering_code` also for a public authority that receives its invoices by email. It has no `0204` inbox, so without `cf_gobl_ordering_code` the step uses the PO number. Credit notes take the PO number from the subscription, not from the original invoice. A B2B credit note whose subscription has no PO number needs `cf_gobl_ordering_code` on the customer, or it fails BR-DE-15.
 
     **4. Customer inbox (delivery routing)**
 
@@ -210,7 +210,7 @@ These must be in place in Chargebee:
     | ----- | ------------ | ---------------- | ------- |
     | Leitweg-ID (Peppol inbox) | `gobl-customer-inbox-peppol` | `cf_gobl_customer_inbox_peppol` | `0204:991-12345678-06` |
     | E-invoice email | `gobl-customer-inbox-email` | `cf_gobl_customer_inbox_email` | `einvoice@behoerde.de` |
-    | Leitweg-ID (ordering code) | `gobl-ordering` | `cf_gobl_ordering` | `{"code": "991-12345678-06"}` |
+    | Leitweg-ID (ordering code) | `gobl-ordering-code` | `cf_gobl_ordering_code` | `991-12345678-06` |
 
     <Tip>
       Use Chargebee's [bulk operations](https://www.chargebee.com/docs/2.0/bulk-operations.html) to back-populate the inbox and ordering code fields across all your public sector customers before going live.
