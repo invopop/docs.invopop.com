@@ -67,13 +67,13 @@ All of the following steps must be carried out from the [Invopop Console](https:
 
 This workflow numbers the invoice, converts it to CIUS-RO XML, signs it, sends it to RO e-Factura and renders a PDF:
 
-1. **Set state** to <Badge size="sm" color="yellow" icon="square-small" iconType="solid">Processing</Badge>.
+1. **Set state** to <Badge size="inline" color="warning" icon="square-small" iconType="solid">Processing</Badge>.
 2. **Add sequential code** gives the invoice its number.
 3. **Generate e-Factura XML** converts the GOBL invoice to CIUS-RO, checks it against the ANAF schematron and attaches it as `efactura.xml`.
 4. **Sign envelope** seals the GOBL document so it can no longer change.
 5. **Send e-Factura XML to ANAF** uploads the XML and waits until ANAF accepts or rejects it. On acceptance, the official XML returned by ANAF is attached as `anaf-efactura.xml` and the invoice is stamped with the ANAF upload ID and response date.
 6. **Generate PDF** renders a PDF of the invoice in Romanian to hand to your customer.
-7. **Set state** to <Badge size="sm" color="blue" icon="square-small" iconType="solid">Sent</Badge>.
+7. **Set state** to <Badge size="inline" color="info" icon="square-small" iconType="solid">Sent</Badge>.
 
 <Warning>
   Keep **Sign envelope** before **Send e-Factura XML to ANAF**. Invopop stamps the invoice after sending it, and only a signed invoice can be stamped: the send step fails on an unsigned one.
@@ -99,7 +99,7 @@ Keep the **Workflow ID** at hand, you'll use it later.
 
 </Steps>
 
-<Prompt description="Have your agent issue an RO e-Factura invoice in your sandbox." icon="file-invoice" actions={["copy", "cursor"]}>
+<Prompt description="Have your agent issue an RO e-Factura invoice in your sandbox." actions={["copy", "cursor"]}>
 Read https://docs.invopop.com/guides/ro-efactura.md, https://docs.invopop.com/guides/ro-efactura-supplier.md and https://github.com/invopop/gobl.ro.anaf/blob/main/addon/README.md. In my sandbox workspace, using the token in INVOPOP_TOKEN and the workflow ID I give you, create a bill/invoice entry with $addons containing ro-efactura-v1, the party I registered with ANAF as the supplier, a customer with a Romanian CIF and an address with its county in state, and the lines I describe with taxes as the VAT category plus a rate key. Do not write totals or percentages and do not invent extension codes; start from one of the example invoices in the guide. Run the workflow with wait=30, then fetch the entry and report its state, the stamps in the envelope header, the attached efactura.xml, anaf-efactura.xml and PDF, and any faults with the errors ANAF returned explained using https://docs.invopop.com/faq/romania.md.
 </Prompt>
 
@@ -111,9 +111,9 @@ In this section, we'll provide details on how to issue invoices on behalf of a r
 
 Once a party is registered, you can issue invoices on their behalf.
 
-<Tip>
+<Check>
   GOBL invoices sent to RO e-Factura must include the `ro-efactura-v1` addon in `$addons`, which applies the CIUS-RO rules on top of EN 16931.
-</Tip>
+</Check>
 
 <Steps>
   <Step title="Upload an invoice">
@@ -139,7 +139,7 @@ Once a party is registered, you can issue invoices on their behalf.
 
     The job waits on the **Send e-Factura XML to ANAF** step until ANAF decides, which usually takes a few minutes:
 
-    - ✓ **Accepted** (`ok`): the invoice moves to <Badge color="blue">Sent</Badge> and carries the official XML returned by ANAF, next to the generated XML and the PDF. The invoice is stamped with the ANAF upload ID (`ro-anaf-upload-index`) and the date ANAF returned (`ro-anaf-upload-date`), shown in the **Headers** section of the invoice in the Console.
+    - ✓ **Accepted** (`ok`): the invoice moves to <Badge color="info">Sent</Badge> and carries the official XML returned by ANAF, next to the generated XML and the PDF. The invoice is stamped with the ANAF upload ID (`ro-anaf-upload-index`) and the date ANAF returned (`ro-anaf-upload-date`), shown in the **Headers** section of the invoice in the Console.
     - × **Rejected** (`nok`): the job fails with the errors ANAF returned. Correct the invoice and run the workflow again.
 
     <Frame>
@@ -182,7 +182,7 @@ For example, if you issued an invoice for 100 lei but later realized it should h
     - `workflow_id`: use the Workflow ID of the **RO generate & send** workflow we created during setup
     - `silo_entry_id`: use the Silo Entry ID of the credit note you've just uploaded.
 
-    The credit note moves to <Badge color="blue">Sent</Badge> once ANAF accepts it.
+    The credit note moves to <Badge color="info">Sent</Badge> once ANAF accepts it.
   </Step>
 </Steps>
 
@@ -211,7 +211,7 @@ For example, if you issued an invoice for 100 lei but later realized it should h
     - `workflow_id`: use the Workflow ID of the **RO generate & send** workflow we created during setup
     - `silo_entry_id`: use the Silo Entry ID of the corrective invoice you've just uploaded.
 
-    The corrective invoice moves to <Badge color="blue">Sent</Badge> once ANAF accepts it.
+    The corrective invoice moves to <Badge color="info">Sent</Badge> once ANAF accepts it.
   </Step>
 </Steps>
 
@@ -241,7 +241,6 @@ More available in our [Romania FAQ](/faq/romania) section
 <Card title="Participate in our community"
   icon="forumbee"
   href="https://community.invopop.com"
-  arrow="true"
   horizontal
 >
   Ask and answer questions about invoicing in Romania →

@@ -21,14 +21,13 @@ Renames get a `docs.json` `redirects` entry (e.g. `/apps/ksef-poland` → `/apps
 
 ## Frontmatter
 
-Four fields, `mode: wide` mandatory (the two-column header and tab layout depend on it):
+Three fields (no `mode`; theme v2 dropped `mode: wide`):
 
 ```yaml
 ---
 title: "DIAN Colombia"
 description: "Submit invoices to the Colombian DIAN system."
 keywords: ['colombia', 'dian', 'co']
-mode: wide
 ---
 ```
 
@@ -43,8 +42,9 @@ Tab order is fixed: **Description → (Limitations) → Actions → Workflows �
 
 ```
 imports…
+<Panel>                         ← app details + guide links (right column)
 <Tabs>
-	<Tab title="Description">   ← header Columns + prose + Key features + ## FAQ
+	<Tab title="Description">   ← prose + Key features + ## FAQ
 	<Tab title="Limitations">   ← optional: capability/status table
 	<Tab title="Actions">       ← workflow actions the app exposes
 	<Tab title="Workflows">     ← workflow templates as accordions
@@ -57,38 +57,30 @@ imports…
 
 Indent tab bodies with hard tabs (one per nesting level); markdown inside a `<Tab>` must be indented to render — the indented `## FAQ` still becomes a real H2/anchor.
 
-### Description tab
+### Details panel
 
-Two-column header: guide cards left, metadata table right.
+App details and guide links go in a `<Panel>` between the imports and `<Tabs>`. It replaces the table of contents in the right column on wide screens and moves to the end of the page on narrow ones. No tables, `<div>`s or custom CSS.
 
 ```mdx
-	<Tab title="Description">
-		<Columns cols="2">
-			<div class="flex flex-col grow items-center justify-center">
-				<Card title="Register suppliers" icon="https://assets.invopop.com/flags/co.svg"
-				  href="/guides/co-dian-registration" horizontal>
-				  Supplier registration guide ›
-				</Card>
-				<Card title="Issue invoices" icon="https://assets.invopop.com/flags/co.svg"
-				  href="/guides/co-dian-invoicing" horizontal>
-				  Invoicing guide ›
-				</Card>
-			</div>
+<Panel>
+	**Developer**<br />[Invopop](https://invopop.com)
 
-				|           |                                        |
-				|-----------|----------------------------------------|
-				| Developer | [Invopop](https://invopop.com)         |
-				| Category  | Government                             |
-				| Scope     | B2B, B2C                               |
-				| Country   | [Colombia](/compliance/colombia)       |
-		</Columns>
+	**Category**<br />Government
+
+	**Scope**<br />B2B, B2C
+
+	**Country**<br />[Colombia](/compliance/colombia)
+
+	<Card title="Supplier registration guide" icon="book-open" href="/guides/co-dian-registration" horizontal />
+	<Card title="Invoicing guide" icon="book-open" href="/guides/co-dian-invoicing" horizontal />
+</Panel>
 ```
 
-- The **empty header row is deliberate** — `styles.css` hides it. Don't drop it.
 - `Category` must match the app's `docs.json` group name (Network / Government / Notify / Format / Document / Validation / Storage / Databases / Automation / Integrations).
-- `Scope` = `B2B` / `B2C` / `B2G` comma-joined; format and integration apps drop `Scope` and `Country`. Optional `System` row for the authority platform (`| System | FATOORA (ZATCA) |`).
-- Card body text uses `›` (not `→`): `Supplier registration guide ›`, `View guide ›`.
-- Country umbrella apps use the flag as icon: `https://assets.invopop.com/flags/<cc>.svg`.
+- `Scope` = `B2B` / `B2C` / `B2G` comma-joined; format and integration apps drop `Scope` and `Country`. Optional `System` entry for the authority platform (`**System**<br />FATOORA (ZATCA)`).
+- One title-only horizontal card per guide, `icon="book-open"`, title ending in "guide" (sentence case). Single-guide apps use `Implementation guide`. Apps without a guide have no cards.
+
+### Description tab
 
 Then, in order:
 
@@ -112,8 +104,8 @@ Only where scope is incomplete. Capability table with badges — green `Availabl
 ```mdx
 		| Capability | Status | Notes |
 		|---|---|---|
-		| Annuaire registration | <Badge color="green">Available</Badge> | Self-serve KYC in development |
-		| E-reporting (Flow 10) | <Badge color="yellow">In development</Badge> | Add-on not yet released |
+		| Annuaire registration | <Badge color="success">Available</Badge> | Self-serve KYC in development |
+		| E-reporting (Flow 10) | <Badge color="warning">In development</Badge> | Add-on not yet released |
 ```
 
 ### Actions tab
@@ -184,7 +176,6 @@ After `</Tabs>`, a `---`, the country resources snippet, and the community card:
 <Card title="Participate in our community"
   icon="forumbee"
   href="https://community.invopop.com"
-  arrow="true"
   horizontal
 >
   Ask and answer questions about the <X> app →
@@ -235,14 +226,14 @@ No `assets/` references — every icon is an absolute CDN URL:
 ## Registration (three places, keep in sync)
 
 1. **`docs.json`** — Apps tab, add the slug to the matching group's `pages`, alphabetical within the group. Groups and icons: Network `chart-network`, Government `building-columns`, Notify `bullhorn`, Format `code-compare`, Document `file`, Validation `badge-check`, Storage `garage-car`, Databases `database`, Automation `clock`, Integrations `plug`.
-2. **`apps/index.mdx`** — add a `<Tile>` in the same category block, alphabetical: `title` = app name, `description` = a few words on what the app does, `href` = `/apps/<slug>`, with an `<img>` child for the app SVG or flag (`width="56"`, with `alt`). Copy a sibling tile.
+2. **`apps/index.mdx`** — add a `<Card>` in the same category block, alphabetical: `title` = app name, `href` = `/apps/<slug>`, `icon` = the app SVG or flag URL, with a few words on what the app does as the children. Copy a sibling card.
 3. **Country resources table** — `Apps` row entry (country apps only).
 
 Plus the `app-<regime>` FAQ composer and, if renaming, a `redirects` entry.
 
 ## Checklist: adding a new app page
 
-1. Create `apps/<slug>.mdx` with `mode: wide` frontmatter and the Tabs shell for the right archetype.
+1. Create `apps/<slug>.mdx` with the frontmatter above and the Tabs shell for the right archetype.
 2. Wire snippets: workflow content snippets, parties, invoice accordion, resources table, FAQ composer (create per `skills/manage-faqs/SKILL.md` if new).
 3. Register in `docs.json` (group `pages`) and `apps/index.mdx` (category card).
 4. Update `snippets/tables/<country>-resources.mdx` Apps row (country apps).
@@ -251,8 +242,6 @@ Plus the `app-<regime>` FAQ composer and, if renaming, a `redirects` entry.
 
 ## Gotchas
 
-- `mode: wide` missing → the two-column header collapses.
-- Drop the empty metadata-table header row → stray empty header renders.
 - `Category` cell diverging from the docs.json group name (the `portal.mdx` "Utility" bug).
 - Escape `VERI\*FACTU` in body prose and Card *bodies*; literal `VERI*FACTU` in JSX prop strings and frontmatter.
 - `class` strings (`flex flex-col …`, `pop-count`) must stay static literals — Mintlify only compiles static Tailwind classes.

@@ -31,9 +31,9 @@ Both workspace types run on the same platform, the same API host and the same Co
 
 The most important consequence for your integration: **the only thing that changes in your code is the token**, plus the workflow IDs you call, because they are different in the live workspace. There is no separate sandbox host or sandbox header to remove.
 
-<Tip>
+<Check>
 You can confirm which environment a token points at with `GET /access/v1/workspace`. The response includes `"sandbox": true` or `false`. Add this check to your deployment so that a live system can never run with a sandbox key by mistake.
-</Tip>
+</Check>
 
 ## What you need to re-create
 
@@ -45,7 +45,7 @@ Go through this list for the sandbox workspace you are replicating. Everything o
 - [ ] **Suppliers**: every real company you will issue invoices for, registered with the tax authority.
 - [ ] **API key**: one key per integration, with the same permissions as its sandbox counterpart.
 
-<Prompt description="Let your agent diff the two workspaces and hand you the workflow JSON that is still missing in live." icon="code-compare" actions={["copy", "cursor"]}>
+<Prompt description="Let your agent diff the two workspaces and hand you the workflow JSON that is still missing in live." actions={["copy", "cursor"]}>
 Read https://docs.invopop.com/workspace/sandbox-to-live.md and https://docs.invopop.com/llms.md. I have two Invopop API keys: INVOPOP_SANDBOX_TOKEN for my sandbox workspace and INVOPOP_LIVE_TOKEN for my live workspace. Using curl, call GET /access/v1/workspace with each token and confirm that the first reports sandbox true and the second sandbox false. Then fetch all workflows from both workspaces with GET /transform/v1/workflows, compare them by name, and list the workflows that exist in sandbox but not in live. For each missing workflow, fetch its full definition from the sandbox and print the JSON of name, description, schema, steps and rescue so that I can paste it into the Code view of a new workflow in the live Console. Do not create anything in the live workspace yourself. Do not modify any workflow in the sandbox.
 </Prompt>
 
@@ -115,9 +115,9 @@ Keep two browser tabs open, one on the sandbox workspace and one on the live wor
 
     The Admin **API keys** page lists every key in the organisation grouped by workspace with its permission level, so you can compare the sandbox key and the live key side by side. The token is shown once when you click **Create API key**; copy it into your secrets store now.
 
-    <Tip>
+    <Check>
     Keys are tied to the workspace, not to the person who created them, so they keep working when that person leaves the organisation. Give each integration its own key so that one can be revoked without affecting the others.
-    </Tip>
+    </Check>
   </Step>
 
   <Step title="Point your integration at the live workspace">
@@ -128,7 +128,7 @@ Keep two browser tabs open, one on the sandbox workspace and one on the live wor
 
     Everything else stays the same: the host, the endpoints, the document format and your workflow logic. Before you issue the first real invoice, ping the workspace with the new key and check that it is not a sandbox:
 
-    ```bash
+    ```bash inline
     curl -s -H "Authorization: Bearer $INVOPOP_TOKEN" https://api.invopop.com/access/v1/workspace
     ```
 

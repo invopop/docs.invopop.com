@@ -80,10 +80,10 @@ The [Cron app](/apps/cron) runs the sync of received invoices at the interval yo
 
 This workflow registers a party with RO e-Factura, then subscribes it to the periodic sync of received invoices:
 
-1. **Set state** to <Badge size="sm" color="yellow" icon="square-small" iconType="solid">Processing</Badge>.
+1. **Set state** to <Badge size="inline" color="warning" icon="square-small" iconType="solid">Processing</Badge>.
 2. **Register with ANAF** generates the registration link and stores it in the party's **Meta** section.
 3. **Wait ANAF link registration** pauses the workflow until the certificate holder accepts the terms and completes the authorization.
-4. **Set state** to <Badge size="sm" color="purple" icon="square-small" iconType="solid">Registered</Badge>.
+4. **Set state** to <Badge size="inline" color="violet" icon="square-small" iconType="solid">Registered</Badge>.
 5. **Subscribe to periodic execution** subscribes the party to the sync workflow through the Cron app.
 
 **Error flow:** if a step fails, for example because the party's `tax_id` isn't Romanian or ANAF turns the registration down, the job ends with a `KO` and the error branch runs **Set state** to `Error`. Fix the cause and run the workflow again: a party can be registered again at any time.
@@ -168,7 +168,7 @@ In the Console, click <kbd>Build</kbd>, ensure there are no errors, and click <k
 * **Via API**: send the party to the registration workflow with the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint, using the IDs of the **silo entry** and the **RO register party** workflow.
 * **Via Console**: in the party entry, click <kbd>Select Workflow</kbd>, choose your **RO register party** workflow, and click <kbd>Run Workflow</kbd>.
 
-The party moves to <Badge size="sm" color="yellow" icon="square-small" iconType="solid">Processing</Badge> and the job stops at the **Wait ANAF link registration** step until the authorization is complete.
+The party moves to <Badge size="inline" color="warning" icon="square-small" iconType="solid">Processing</Badge> and the job stops at the **Wait ANAF link registration** step until the authorization is complete.
 
 <Frame>
   <img width="390" src="/assets/guides/ro-efactura-wait-step.png" alt="Registration job waiting for the ANAF authorization" />
@@ -266,7 +266,7 @@ The certificate holder continues to ANAF in a browser where their digital certif
 
 <Step title="Registration completes">
 
-Invopop stores the ANAF authorization and wakes the waiting job up. The registration link is removed from the party's meta, the party moves to <Badge size="sm" color="purple" icon="square-small" iconType="solid">Registered</Badge> and, if the workflow includes it, the party is subscribed to the periodic sync of received invoices.
+Invopop stores the ANAF authorization and wakes the waiting job up. The registration link is removed from the party's meta, the party moves to <Badge size="inline" color="violet" icon="square-small" iconType="solid">Registered</Badge> and, if the workflow includes it, the party is subscribed to the periodic sync of received invoices.
 
 <Frame>
   <img width="383" src="/assets/guides/ro-efactura-registered.png" alt="Party entry in Registered state, with the link removed from meta" />
@@ -302,7 +302,7 @@ Run the **RO register party** workflow on the party with the [Create a Job endpo
 
 Fetch the terms with [Fetch terms](/api-ref/apps/gov-ro/terms-fetch) and show them to your customer:
 
-```bash
+```bash inline
 GET https://api.invopop.com/apps/gov-ro/v1/entry/{silo_entry_id}/terms
 ```
 
@@ -314,7 +314,7 @@ The response is the terms as Markdown.
 
 Once your customer accepts the terms, record it with [Accept terms](/api-ref/apps/gov-ro/terms-accept):
 
-```bash
+```bash inline
 POST https://api.invopop.com/apps/gov-ro/v1/entry/{silo_entry_id}/terms
 ```
 
@@ -339,7 +339,7 @@ Send the `link` to the certificate holder, who signs in on ANAF's site with thei
 
 <Step title="Wait for the registration">
 
-The job continues once the authorization succeeds, and the party moves to <Badge size="sm" color="purple" icon="square-small" iconType="solid">Registered</Badge>. Add a webhook step at the end of the workflow, or [fetch the job](/api-ref/transform/jobs/fetch-a-job), to know when it is done.
+The job continues once the authorization succeeds, and the party moves to <Badge size="inline" color="violet" icon="square-small" iconType="solid">Registered</Badge>. Add a webhook step at the end of the workflow, or [fetch the job](/api-ref/transform/jobs/fetch-a-job), to know when it is done.
 
 </Step>
 
@@ -381,9 +381,9 @@ Run the **RO unregister party** workflow on the party entry. The party moves to 
   An unregistered party can no longer send or receive invoices through Invopop. To start again, run the registration workflow, accept the terms and complete the ANAF authorization again.
 </Warning>
 
-<Tip>
+<Check>
   To stop receiving invoices without unregistering the party, create a workflow with only the **Unsubscribe from periodic execution** step of the Cron app and run it on the party.
-</Tip>
+</Check>
 
 ## Legal information
 
@@ -411,7 +411,6 @@ More available in our [Romania FAQ](/faq/romania) section
 <Card title="Participate in our community"
   icon="forumbee"
   href="https://community.invopop.com"
-  arrow="true"
   horizontal
 >
   Ask and answer questions about invoicing in Romania →

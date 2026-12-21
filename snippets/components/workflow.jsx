@@ -1,15 +1,15 @@
 export const WorkflowDiagram = ({ workflow }) => {
   const stateColors = {
-    processing: "yellow",
-    sent: "blue",
-    received: "blue",
-    registered: "purple",
-    completed: "green",
-    error: "red",
+    processing: "warning",
+    sent: "info",
+    received: "info",
+    registered: "violet",
+    completed: "success",
+    error: "destructive",
   };
 
   const StateChip = ({ state, label }) => (
-    <Badge size="sm" color={stateColors[state] || "gray"} icon="square-small" iconType="solid">
+    <Badge size="inline" color={stateColors[state] || "gray"} icon="square-small" iconType="solid">
       {label.charAt(0).toUpperCase() + label.slice(1)}
     </Badge>
   );

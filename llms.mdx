@@ -140,7 +140,7 @@ You do not need an Invopop account to check whether a GOBL document is valid. Us
   <Tab title="Local MCP server">
     The same CLI runs as an MCP server over stdio, which gives an agent tools named `build`, `validate`, `correct`, `replicate`, `schema`, `regime`, `regime_list`, `addon` and `addon_list`.
 
-    ```bash
+    ```bash inline
     claude mcp add gobl -- gobl mcp
     ```
 
@@ -294,9 +294,9 @@ Category codes are also regime specific: `VAT` in Europe, `ST` in the US, `IVA` 
 
 The addons available today are `ar-arca-v4`, `br-nfe-v4`, `br-nfse-v1`, `co-dian-v2`, `de-xrechnung-v3`, `de-zugferd-v2`, `dk-oioubl-v2`, `es-facturae-v3`, `es-sii-v1`, `es-tbai-v1`, `es-verifactu-v1`, `eu-en16931-v2017`, `fi-finvoice-v3`, `fr-choruspro-v1`, `fr-ctc-flow2-v1`, `fr-ctc-flow6-v1`, `fr-ctc-flow10-v1`, `fr-facturx-v1`, `gr-mydata-v1`, `it-sdi-v1`, `it-ticket-v1`, `mx-cfdi-v4`, `pl-favat-v3`, `pt-saft-v1` and `sa-zatca-v1`. Each is documented at `https://docs.gobl.org/addons/<key>.md`, and the country guide under [Guides](/guides/index) tells you which one its workflow needs.
 
-<Tip>
+<Check>
 Never invent an extension value. Extension codes come from official code lists. Look them up on the addon page or with the GOBL MCP `addon` tool, and copy a working example from the country guide.
-</Tip>
+</Check>
 
 ### 7. `series` and `code` are the invoice number, and Invopop usually assigns them
 
@@ -332,7 +332,7 @@ All three are different values, even when you supply the entry ID yourself, and 
 
 API keys are created in Admin (access.invopop.com → API keys, reachable from **Configuration → API keys** in the Console) and are JSON Web Tokens scoped to a single workspace, each with per-service Read or Admin permissions. Send them as `Authorization: Bearer <token>`. Test with the ping endpoint before anything else.
 
-```bash
+```bash inline
 curl -s -H "Authorization: Bearer $INVOPOP_TOKEN" https://api.invopop.com/utils/v1/ping
 ```
 
@@ -389,9 +389,9 @@ PDFs, XML submissions and authority receipts are `attachments` on the silo entry
 
 Before a workflow's **Sign envelope** step has run you may `PATCH` the entry freely, with a full document or a JSON patch. After it, the API still accepts a `PATCH` as long as the new document is complete enough to sign again, and stores the result as a new signed version in the entry's `versions` list. Do not rely on that. A signed invoice has usually been numbered and reported, and every regime forbids changing it: correct it with a credit note or [replicate](/console/doc-replicate) it into a new draft instead. Signing fixes the document's `$schema` and `type`.
 
-<Tip>
+<Check>
 Use one workspace per tax regime. Each gets its own apps, workflows, series and keys, so your code routes each supplier's documents to the workspace for their country. See [multi-country setup](/workspace/multi-country).
-</Tip>
+</Check>
 
 ## Your first document in seven calls
 
@@ -399,7 +399,7 @@ This sequence works in any sandbox workspace and needs only `curl`. It assumes `
 
 <Steps>
   <Step title="Check the token">
-    ```bash
+    ```bash inline
     curl -s -H "Authorization: Bearer $INVOPOP_TOKEN" https://api.invopop.com/utils/v1/ping
     ```
 
@@ -528,23 +528,23 @@ Country regimes add two things to this loop: a registered supplier, and the coun
 
 Each card copies a complete prompt for your coding agent. They point the agent at the Markdown sources above so it works from current documentation rather than memory.
 
-<Prompt description="Set up a project to integrate Invopop, with the docs wired into your agent." icon="rocket" actions={["copy", "cursor"]}>
+<Prompt description="Set up a project to integrate Invopop, with the docs wired into your agent." actions={["copy", "cursor"]}>
 I am integrating Invopop, an e-invoicing platform, into this project. Before writing any code, read https://docs.invopop.com/llms.md and https://docs.invopop.com/AGENTS.md in full. Then read https://docs.invopop.com/llms.txt and fetch the Markdown pages relevant to my target countries (the compliance page, the supplier registration guide and the invoicing guide for each country). Add the MCP servers https://docs.invopop.com/mcp and https://docs.gobl.org/mcp to this project's agent configuration if it supports MCP, and add the key rules from AGENTS.md to this project's own agent instructions file. Then propose an integration plan that covers: which workspaces I need (one per tax regime), how my data model maps onto GOBL bill/invoice and org/party documents, how I will create entries idempotently with my own UUIDs, how I will run jobs and consume webhooks, and how I will handle corrections. Do not compute invoice totals in my code; GOBL does that. Ask me for my target countries and my API token before running anything against the API.
 </Prompt>
 
-<Prompt description="Turn your own invoice data into a valid GOBL document and prove it builds." icon="file-invoice" actions={["copy", "cursor"]}>
+<Prompt description="Turn your own invoice data into a valid GOBL document and prove it builds." actions={["copy", "cursor"]}>
 Convert my invoice data into a GOBL bill/invoice document. First read the rules in https://docs.invopop.com/llms.md under "GOBL in ten rules", then read the schema at https://docs.gobl.org/draft-0/bill/invoice.md and the regime page for the supplier's country at https://docs.gobl.org/regimes/ followed by the lowercase country code and .md. Write the minimal document: $schema, $regime, series, issue_date, supplier and customer with valid tax_id objects, and lines with quantity, item name and price as strings and taxes expressed as category plus rate key. Do not write sums, totals or tax percentages. If the country guide on docs.invopop.com names an addon, include it in $addons. Then validate the document by posting it wrapped in a data property to https://gobl.dev/v0/build, or with the gobl CLI if it is installed, and show me the built result. If validation fails, read the fault codes and paths, fix the document and try again. Explain every field you were unsure about.
 </Prompt>
 
-<Prompt description="Run a document end to end in a sandbox workspace and report what happened." icon="play" actions={["copy", "cursor"]}>
+<Prompt description="Run a document end to end in a sandbox workspace and report what happened." actions={["copy", "cursor"]}>
 Using the Invopop API and the token in the INVOPOP_TOKEN environment variable, take the GOBL document I give you through the full loop described in the "Your first document in seven calls" section of https://docs.invopop.com/llms.md. Ping first. Create the entry with PUT and a UUID from GET /utils/v1/uuid. Create the job with PUT, the workflow ID I give you, and wait=30. Then fetch the entry and the job. Report the entry state, whether it is signed, the assigned code, the attachments with their URLs, and the job's faults and per-step statuses. If any step returned KO, read https://docs.invopop.com/console/workflow-conditions.md and the relevant country guide, explain the fault in plain language and propose the fix. Never modify or delete anything in the workspace beyond creating this entry and job.
 </Prompt>
 
-<Prompt description="Diagnose a failed Invopop job from its ID." icon="bug" actions={["copy", "cursor"]}>
+<Prompt description="Diagnose a failed Invopop job from its ID." actions={["copy", "cursor"]}>
 A job in my Invopop workspace failed. Fetch it with GET https://api.invopop.com/transform/v1/jobs/ followed by the job ID, using the token in INVOPOP_TOKEN. Read the faults array first: each fault has a provider, a code and a message. Then walk the intents in order and find the first event with status KO or TIMEOUT. Read https://docs.invopop.com/console/workflow-conditions.md for how conditions and the error branch work, and https://docs.invopop.com/console/doc-states.md for what states mean. If the fault comes from a GOBL validation, fetch the silo entry with GET https://api.invopop.com/silo/v1/entries/ and the silo_entry_id and check the document against the regime and addon pages on docs.gobl.org. If the fault comes from a tax authority, find its error code in the country guide or FAQ on docs.invopop.com. Tell me the root cause, whether the entry can be fixed and resent or must be corrected with a credit note, and the exact change to make.
 </Prompt>
 
-<Prompt description="Add Invopop and GOBL guidance to this project's agent instructions." icon="file-lines" actions={["copy", "cursor"]}>
+<Prompt description="Add Invopop and GOBL guidance to this project's agent instructions." actions={["copy", "cursor"]}>
 Fetch https://docs.invopop.com/AGENTS.md and add its content to this project's agent instructions file (AGENTS.md, CLAUDE.md or the equivalent this project uses), under a heading that says it is the Invopop integration guide. Keep the section verbatim except for removing parts that clearly do not apply to this project, and add a short subsection at the end listing this project's own Invopop specifics: the workspaces and their countries, where API keys are stored, the workflow IDs in use, and which webhook endpoint receives job results. Do not paste any secret values into the file.
 </Prompt>
 
@@ -586,7 +586,6 @@ Page paths use the full country name for compliance, timeline and FAQ pages (`sp
 <Card title="Participate in our community"
   icon="forumbee"
   href="https://community.invopop.com"
-  arrow="true"
   horizontal
 >
   Ask and answer questions about building with agents →
