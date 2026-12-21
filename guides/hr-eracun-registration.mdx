@@ -42,19 +42,17 @@ Collect the following from the company:
 
 ## What Invopop does for the company
 
-FiskAplikacija names three roles for an intermediary. The registration sets which ones Invopop takes, once for the invoices the company sends and once for the invoices it receives:
+FiskAplikacija names three roles for an intermediary: exchange, fiscalization and eReporting. Invopop always fiscalizes and reports for the company. For exchange, choose one of two options:
 
-| Scope | When the company sends | When the company receives |
+| Option | What Invopop does | **Sign Invopop agreement** config |
 |---|---|---|
-| `exchange` | Delivers its invoices on the eRačun network | Delivers its rejections to the supplier |
-| `fiscalization` | Fiscalizes its invoices as issued | Fiscalizes the invoices it receives |
-| `reporting` | Reports supplies to buyers with no eRačun address, and the payments it receives | Reports its rejections |
+| **Send and receive** (default) | Delivers the company's invoices and rejections, and becomes its eRačun address to receive its invoices | None |
+| **Send only** | Delivers the company's invoices and rejections. The company keeps its eRačun address with another intermediary | `{"scopes": ["sending", "fiscalization", "reporting"]}` |
 
-Invopop takes all three on both sides by default. To take fewer, give the **Sign Invopop agreement** step a config. A side left out keeps all three. For example, a company that fiscalizes and reports through Invopop but delivers its invoices another way:
+In both options, Invopop:
 
-```json
-{"send": ["fiscalization", "reporting"]}
-```
+- Fiscalizes the invoices the company issues and, when it receives through Invopop, the invoices it receives.
+- Reports supplies to buyers with no eRačun address, the payments the company receives, and its rejections.
 
 To change the scopes later, [unregister the company](#unregister-a-company) and register it again.
 
@@ -156,7 +154,7 @@ A company that already receives its eRačuni through another intermediary has tw
 
 ### Send only
 
-To register a company that receives its eRačuni through another intermediary, remove the **Register party on eRačun network** and **Wait for confirmation in FiskAplikacija** steps from the workflow. The company then sends through Invopop, and keeps its eRačun address where it is.
+To register a company that receives its eRačuni through another intermediary, give the **Sign Invopop agreement** step the config `{"scopes": ["sending", "fiscalization", "reporting"]}`. **Register party on eRačun network** and **Wait for confirmation in FiskAplikacija** then end `SKIP`. The company sends through Invopop, and keeps its eRačun address where it is.
 
 Several workspaces can send for the same company, each with its own registration. Only one can receive for it, because the AMS holds one address per company. **Register party on eRačun network** fails with the code `conflict` when another Invopop workspace already receives for the company.
 

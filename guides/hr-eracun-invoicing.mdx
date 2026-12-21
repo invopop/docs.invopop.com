@@ -65,12 +65,12 @@ All of the following steps must be carried out from the [Invopop Console](https:
     Sets the state of the invoice entry to `processing`.
   </Step>
   <Step title="Sign envelope">
-    Signs the GOBL envelope, which makes the invoice final. Keep it before **Send, fiscalize and report**: Invopop delivers an invoice and records it with CIS only once it is final.
+    Signs the GOBL envelope, which makes the invoice final. Keep it before **Send, fiscalize and report eRačun**: Invopop delivers an invoice and records it with CIS only once it is final.
   </Step>
   <Step title="Generate UBL document">
     Converts the invoice to an eRačun, in UBL with the document type `hr-cius-invoice-v1`, checks it with the Tax Administration's rules and stores it on the entry.
   </Step>
-  <Step title="Send, fiscalize and report">
+  <Step title="Send, fiscalize and report eRačun">
     Looks the buyer up in the AMS and delivers the eRačun. In a second run of the step, it fiscalizes the invoice with CIS. When the buyer has no eRačun address, it reports the supply instead. See [Buyers not on the network](#buyers-not-on-the-network).
 
     Each part runs once: a retry, or a second run of the workflow, never delivers or fiscalizes an invoice twice. The step does only what the supplier's registration allows. See [What Invopop does for the company](/guides/hr-eracun-registration#what-invopop-does-for-the-company).
@@ -139,19 +139,17 @@ Invopop sets `tax.rounding` to `currency`, which the HR CIUS requires. A credit 
 
 ### Results
 
-The **Send, fiscalize and report** step ends with one of these results:
+The **Send, fiscalize and report eRačun** step ends with one of these results:
 
 | Result | Code | What to do |
 |---|---|---|
 | OK | `fiscalized` | The invoice is delivered and fiscalized. |
 | OK | `reported` | The buyer has no eRačun address: the supply is reported. Give the buyer the invoice another way. |
-| OK | `delivered` | The invoice is delivered. The supplier's registration leaves out fiscalization. |
 | Waiting | `delivered` | The invoice is delivered. The step runs again to fiscalize it. |
-| Waiting | `no-recipient` | The buyer has no eRačun address. The step runs again to report the supply. |
+| Waiting | `no-recipient` | The buyer has no eRačun address. The step looks it up again in 15 minutes, then reports the supply. |
 | Waiting | `S001`, `connection`, `store` | CIS or the network could not be reached, or CIS's answer could not be stored yet. Invopop tries again. |
-| SKIP | | Everything was done before, or the supplier's registration leaves out every part. |
+| SKIP | | Everything was done before. |
 | KO | | The supplier is not registered in this workspace. [Register it](/guides/hr-eracun-registration), and run the workflow again. |
-| KO | `no-recipient` | The buyer has no eRačun address, and the supplier's registration leaves out reporting. Deliver and report the invoice another way, or register the supplier again with reporting. |
 | KO | `not-published`, `not-served`, `not-serviced` | The buyer's eRačun address does not take invoices. The buyer checks its registration with its intermediary. |
 | KO | `validation-error` | The buyer's intermediary refused the eRačun. Correct the invoice and issue it again. |
 | KO | `send-unconfirmed` | The delivery's outcome is unknown: the buyer may have the invoice. Contact support with the job ID. Don't issue the invoice again. |
@@ -166,7 +164,7 @@ A delivered invoice is never delivered again. When the step fails after the deli
 
 ### Buyers not on the network
 
-When the AMS has no eRačun address for the buyer, Invopop cannot deliver the eRačun. The step waits once with the code `no-recipient`. On its next run, it reports the supply to CIS as a supply for which no eRačun was issued (*isporuka za koju nije izdan eRačun*), and ends `OK` `reported`. Give the buyer the invoice another way, such as by email.
+When the AMS has no eRačun address for the buyer, Invopop cannot deliver the eRačun. The step waits with the code `no-recipient` and looks the buyer up again 15 minutes later, because one answer from the AMS can be out of date. If the buyer still has no address, the step reports the supply to CIS as a supply for which no eRačun was issued (*isporuka za koju nije izdan eRačun*), and ends `OK` `reported`. Give the buyer the invoice another way, such as by email.
 
 The supply is reported in place of the fiscalization. From then on, Invopop never delivers the invoice, even when the buyer registers an address later: CIS records each invoice number once.
 

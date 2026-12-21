@@ -80,7 +80,7 @@ All of the following steps must be carried out from the [Invopop Console](https:
   <Step title="Import eRačun">
     Imports the eRačun into a GOBL invoice, with the `hr-eracun-v1` addon, and stores it with the eRačun as a file.
   </Step>
-  <Step title="Receive, fiscalize and report eRačun">
+  <Step title="Receive and fiscalize eRačun">
     Records the invoice with CIS as received, from the eRačun as the supplier sent it. The step's message names CIS's request, as in `Fiscalized as received: CIS request <id> at <time>.` The entry keeps the request and CIS's answer as the files `cis.xml` and `cis-response.xml`, as for the [invoices you send](/guides/hr-eracun-invoicing#send-an-invoice). Invopop does not sign the received invoice.
 
     The step's branches handle a buyer's reply to an invoice you sent. Invopop does not import these replies yet.
@@ -97,7 +97,7 @@ If a step fails, the workflow sets the state to `error`.
 
 ### Results
 
-The **Receive, fiscalize and report eRačun** step ends with one of these results on a received invoice:
+The **Receive and fiscalize eRačun** step ends with one of these results on a received invoice:
 
 | Result | Code | What to do |
 |---|---|---|
@@ -161,7 +161,8 @@ The **Deliver and report rejection** step ends with one of these results:
 | OK | `reported` | The rejection is delivered and reported. |
 | Waiting | `delivered` | The rejection is delivered. The step runs again to report it. |
 | Waiting | `S009`, `S012` | CIS does not hold the invoice as received yet. The step waits until the receive workflow records it. |
-| KO | `no-recipient` | The supplier has no eRačun address. Tell the supplier another way. |
+| OK | `reported` | The supplier has no eRačun address on two lookups 15 minutes apart: the rejection is reported, not delivered. Tell the supplier another way. |
+| Waiting | `no-recipient` | The supplier has no eRačun address yet. The step looks it up again in 15 minutes. |
 | KO | `S010` | CIS already holds a rejection of this invoice. |
 | KO | `S006` | Invopop is not authorized for the buyer in FiskAplikacija. [Authorize Invopop](/guides/hr-eracun-registration#register-a-company), and run the workflow again. |
 | KO | `invalid` | The status is not a rejection that CIS can record. Fix it, and run the workflow again. |
