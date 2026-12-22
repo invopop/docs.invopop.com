@@ -8,7 +8,6 @@ import CroatiaResources from '/snippets/tables/croatia-resources.mdx';
 import RejectionMin from '/snippets/examples/hr/eracun-rejection.min.mdx';
 import Rejection from '/snippets/examples/hr/eracun-rejection.mdx';
 import ReceiveWorkflow, { hrReceiveWorkflow } from '/snippets/workflows/hr/receive.mdx';
-import InvoiceRejectedWorkflow, { hrInvoiceRejectedWorkflow } from '/snippets/workflows/hr/invoice-rejected.mdx';
 import RejectWorkflow, { hrRejectWorkflow } from '/snippets/workflows/hr/reject.mdx';
 import FAQ from '/snippets/faqs/hr/composers/guide-eracun-receiving.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
@@ -35,24 +34,7 @@ For onboarding the companies you receive for, see the companion guide: [Company 
 All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
 
 <Steps>
-  <Step title="Create the invoice rejected workflow">
-    This workflow sets an invoice you sent to `rejected` when its buyer rejects it. It does not run yet, because Invopop does not import buyers' replies yet. Create it now, so that you don't have to change your receive workflow later.
-
-    <Card iconType="duotone" title="eRačun invoice rejected workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=hr-invoice-rejected" horizontal>
-      Add to my workspace →
-    </Card>
-    <Tabs>
-      <Tab title="Workflow">
-        <WorkflowDiagram workflow={hrInvoiceRejectedWorkflow} />
-      </Tab>
-      <Tab title="Code">
-        <InvoiceRejectedWorkflow />
-      </Tab>
-    </Tabs>
-  </Step>
   <Step title="Create the receive workflow">
-    In the **Set the invoice to rejected** step, pick the invoice rejected workflow.
-
     <Card iconType="duotone" title="eRačun receive document workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=hr-receive" horizontal>
       Add to my workspace →
     </Card>
@@ -77,13 +59,13 @@ All of the following steps must be carried out from the [Invopop Console](https:
 ### How it works
 
 <Steps>
-  <Step title="Import eRačun">
+  <Step title="Import UBL document">
     Imports the eRačun into a GOBL invoice, with the `hr-eracun-v1` addon, and stores it with the eRačun as a file.
   </Step>
   <Step title="Receive and fiscalize eRačun">
     Records the invoice with CIS as received, from the eRačun as the supplier sent it. The step's message names CIS's request, as in `Fiscalized as received: CIS request <id> at <time>.` The entry keeps the request and CIS's answer as the files `cis.xml` and `cis-response.xml`, as for the [invoices you send](/guides/hr-eracun-invoicing#send-an-invoice). Invopop does not sign the received invoice.
 
-    The step's branches handle a buyer's reply to an invoice you sent. Invopop does not import these replies yet: the job fails at the **Import eRačun** step, and your invoice does not change.
+    The step's branches handle a buyer's reply to an invoice you sent. A rejection sets the reply's own entry to `rejected`, and the entry's `eracun-status-invoice-id` meta names your invoice. Any other reply (accepted, acknowledged, processing, querying or paid) sets the reply's entry to `received`. Your invoice keeps its state, such as `sent`. Invopop does not import these replies yet: the job fails at the **Import UBL document** step.
   </Step>
   <Step title="Set folder → Expenses">
     Files the invoice under **Invoices · Expenses**.
@@ -102,7 +84,7 @@ The **Receive and fiscalize eRačun** step ends with one of these results on a r
 | Result | Code | What to do |
 |---|---|---|
 | OK | `fiscalized` | The invoice is recorded with CIS as received. |
-| SKIP | | The invoice was recorded before, or the company's registration leaves out fiscalization. |
+| SKIP | | The invoice was recorded before. |
 | Waiting | `S001`, `connection` | CIS could not take the record. Invopop tries again every 6 hours. |
 | Waiting | `store` | The invoice is recorded, but CIS's answer could not be stored yet. Invopop tries again. |
 | KO | | The company is not registered in this workspace. [Register it](/guides/hr-eracun-registration), and run the workflow again. |
