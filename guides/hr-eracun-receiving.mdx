@@ -132,7 +132,7 @@ To reject an eRačun it received, the buyer creates a rejection and runs the rej
     </CodeGroup>
   </Step>
   <Step title="Run the reject workflow">
-    Run the reject workflow on the entry. The step ends `OK` `reported` when CIS has recorded the rejection. As for an invoice, its message names CIS's request, and the entry keeps the request and CIS's answer as files.
+    Run the reject workflow on the entry. The step ends `OK` `reported` when the rejection is delivered and CIS has recorded it. When the supplier has no eRačun address, it ends `OK` `no-recipient`: CIS has recorded the rejection, but it is not delivered. As for an invoice, its message names CIS's request, and the entry keeps the request and CIS's answer as files.
   </Step>
 </Steps>
 
@@ -143,7 +143,8 @@ The **Send, fiscalize and report eRačun** step ends with one of these results:
 | OK | `reported` | The rejection is delivered and reported. |
 | Waiting | `delivered` | The rejection is delivered. The step runs again to report it. |
 | Waiting | `S009`, `S012` | CIS does not hold the invoice as received yet. The step waits until the receive workflow records it. |
-| OK | `reported` | The supplier has no eRačun address on two lookups 15 minutes apart: the rejection is reported, not delivered. Tell the supplier another way. |
+| OK | `no-recipient` | The supplier has no eRačun address on two lookups 15 minutes apart: the rejection is reported, not delivered. The workflow sets the entry to `registered`. Tell the supplier another way. |
+| SKIP | `no-recipient` | The rejection was reported before, without delivery. The workflow sets the entry to `registered`. |
 | Waiting | `no-recipient` | The supplier has no eRačun address yet. The step looks it up again in 15 minutes. |
 | KO | `S010` | CIS already holds a rejection of this invoice. |
 | KO | `S006` | Invopop is not authorized for the buyer in FiskAplikacija. [Authorize Invopop](/guides/hr-eracun-registration#register-a-party), and run the workflow again. |
