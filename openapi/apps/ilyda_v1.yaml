@@ -7,7 +7,7 @@ info:
     name: Invopop Developers
   description:
     Set of end-points for the ILYDA Greece app, to register a supplier with
-    ILYDA for myDATA without the signing page.
+    ILYDA for myDATA without the registration wizard.
   license:
     name: Apache 2.0
     url: http://www.apache.org/licenses/LICENSE-2.0.html
@@ -25,7 +25,7 @@ paths:
       summary: Save the supplier's Greek details
       description: |-
         Saves the Greek details the ILYDA contract needs and that aren't part
-        of the supplier's party, as the signing page's form does. Each call
+        of the supplier's party, as the registration wizard's form does. Each call
         replaces the details saved before. The tax office (ΔΟΥ) isn't one of
         them: it goes on the party, as the `office` of its `registration`.
 
@@ -270,6 +270,8 @@ paths:
           $ref: "#/components/responses/UnprocessableEntity"
         "500":
           $ref: "#/components/responses/InternalServerError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
 
   /apps/ilyda/entry/{silo_entry_id}/status:
     get:
@@ -479,9 +481,9 @@ components:
             $ref: "#/components/schemas/Error"
     Conflict:
       description: |-
-        The registration workflow's register step hasn't run on the entry, or
+        The registration workflow's register step hasn't run on the entry,
         the registration was already sent to ILYDA and its details can no
-        longer change.
+        longer change, or another entry has registered the party's tax ID.
       content:
         application/json:
           schema:
@@ -489,14 +491,23 @@ components:
     UnprocessableEntity:
       description: |-
         The party or the Greek details are missing something or have it in the
-        wrong format (the message names each problem), or the registration
-        can't take this request in its current state.
+        wrong format (the message names each problem), the party has no Greek
+        tax ID, or the registration can't take this request in its current
+        state.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     InternalServerError:
       description: Unexpected error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    BadGateway:
+      description: |-
+        The registration was saved, but ILYDA could not be notified. Call
+        `POST /confirm` again.
       content:
         application/json:
           schema:
