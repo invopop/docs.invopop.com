@@ -14,7 +14,7 @@ import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 
 ## Introduction
 
-A party registered to receive with Invopop has Invopop as its eRačun address in the AMS, so suppliers' intermediaries deliver its eRačuni to Invopop. Invopop checks each eRačun with the Tax Administration's rules, and refuses one that breaks them, so the supplier corrects it. It then runs your receive workflow, which imports the eRačun into GOBL and records it with **CIS** as received.
+A party registered to receive with Invopop has Invopop as its eRačun address in the AMS, so suppliers' intermediaries deliver its eRačuni to Invopop. Invopop checks each eRačun with the Tax Administration's rules, and refuses one that breaks them, so the supplier corrects it. It then runs your receive workflow, which stores the eRačun as GOBL and records it with **CIS** as received.
 
 The buyer must record each eRačun it receives with CIS within 5 working days. A buyer that does not accept an eRačun rejects it: it sends the supplier a rejection on the network, and reports the rejection to CIS.
 
@@ -59,13 +59,10 @@ All of the following steps must be carried out from the [Invopop Console](https:
 ### How it works
 
 <Steps>
-  <Step title="Import UBL document">
-    Imports the eRačun into a GOBL invoice, with the `hr-eracun-v1` addon, and stores it with the eRačun as a file.
-  </Step>
   <Step title="Receive and fiscalize eRačun">
-    Records the invoice with CIS as received, from the eRačun as the supplier sent it. The step's message names CIS's request, as in `Fiscalized as received: CIS request <id> at <time>.` The entry keeps the request and CIS's answer as the files `cis.xml` and `cis-response.xml`, as for the [invoices you send](/guides/hr-eracun-invoicing#send-an-invoice). Invopop does not sign the received invoice.
+    Stores the eRačun in the silo as a GOBL invoice, with the `hr-eracun-v1` addon, and keeps the original XML as a file of the entry. It then records the invoice with CIS as received, from the eRačun as the supplier sent it. The step's message names CIS's request, as in `Fiscalized as received: CIS request <id> at <time>.` The entry keeps the request and CIS's answer as the files `cis.xml` and `cis-response.xml`, as for the [invoices you send](/guides/hr-eracun-invoicing#send-an-invoice). Invopop does not sign the received invoice.
 
-    The step's branches handle a buyer's reply to an invoice you sent. A rejection sets the reply's own entry to `rejected`, and the entry's `eracun-status-invoice-id` meta names your invoice. Any other reply (accepted, acknowledged, processing, querying or paid) sets the reply's entry to `received`. Your invoice keeps its state, such as `sent`. Invopop does not import these replies yet: the job fails at the **Import UBL document** step.
+    A buyer's reply to an invoice you sent arrives in the same workflow. The step stores it as a GOBL [status](https://docs.gobl.org/draft-0/bill/status), and links it to your invoice: the reply's `eracun-status-invoice-id` meta names the invoice. A rejection sets the reply's own entry to `rejected`. Any other reply (accepted, acknowledged, processing, querying or paid) sets the reply's entry to `received`. Your invoice keeps its state, such as `sent`.
   </Step>
   <Step title="Set folder → Expenses">
     Files the invoice under **Invoices · Expenses**.
@@ -94,6 +91,15 @@ The **Receive and fiscalize eRačun** step ends with one of these results on a r
 | KO | CIS's code | CIS refused the record. |
 
 Invopop tries again for about eight days. After a longer CIS outage, the job ends before the invoice is recorded: run the workflow again on the entry, within the 5 working days.
+
+On a buyer's reply, the step ends with one of these results:
+
+| Result | Code | What to do |
+|---|---|---|
+| OK | `rejected` | The buyer rejected your invoice. The reply holds the reason, and its entry is set to `rejected`. Your invoice keeps its state. |
+| OK | `accepted`, `acknowledged`, `processing`, `querying`, `paid` | The buyer sent another reply, by agreement with you. Its entry is set to `received`. |
+| KO | | No invoice sent from this workspace matches the reply. The step's message names the invoice. |
+| KO | `not-customer` | The reply comes from a party other than the invoice's buyer, so it is not linked. |
 
 ## Reject an invoice
 
