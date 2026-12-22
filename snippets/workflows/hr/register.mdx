@@ -1,16 +1,16 @@
 export const hrRegisterWorkflow = {
     "name": "eRačun register party",
-    "description": "Register a Croatian company to send and receive eRačuni through Invopop: its agreement with Invopop, its eRačun address and its authorization in FiskAplikacija",
+    "description": "Register a party for the Croatian eRačun network and fiscalization: approve the party with Invopop, publish its eRačun address, and wait for the party to confirm the address and authorise Invopop in FiskAplikacija",
     "schema": "org/party",
     "steps": [
         {
-            "id": "98b0efb6-f8b5-11f1-a4e6-bc241187ad58",
-            "name": "Sign Invopop agreement",
-            "provider": "gov-hr.agreement.sign",
-            "notes": "Opens the agreement, where the company accepts Invopop's terms, and puts the onboarding link on the entry. Pick the scope in the step's form: Sending and receiving (the default) or Sending only, {\"scope\": \"sending-only\"}, for a company that keeps its eRačun address with another intermediary. Invopop fiscalizes and reports for every company"
+            "id": "502bf073-f93e-11f1-89e2-bc241187ad58",
+            "name": "Register party for eRačun approval",
+            "provider": "gov-hr.eracun.register.approval",
+            "notes": "Starts the party's approval and puts the onboarding link on the entry, where the party accepts Invopop's terms. Pick the scope in the step's form: Sending and receiving (the default) or Sending only, {\"scope\": \"sending-only\"}, for a party that keeps its eRačun address with another intermediary. Invopop fiscalizes and reports for every party"
         },
         {
-            "id": "98b7e841-f8b5-11f1-84ff-bc241187ad58",
+            "id": "50329a5b-f93e-11f1-b86c-bc241187ad58",
             "name": "Set state",
             "provider": "silo.state",
             "summary": "Set state to `processing`{.state .processing}",
@@ -19,31 +19,40 @@ export const hrRegisterWorkflow = {
             }
         },
         {
-            "id": "98b7ea16-f8b5-11f1-907e-bc241187ad58",
-            "name": "Wait for Invopop agreement upload",
-            "provider": "gov-hr.agreement.wait.approval",
-            "notes": "Waits until the signer completes the agreement and Invopop approves it"
+            "id": "50329b87-f93e-11f1-856f-bc241187ad58",
+            "name": "Wait for eRačun approval",
+            "provider": "gov-hr.eracun.wait.approval",
+            "notes": "Waits until the party accepts Invopop's terms at the onboarding link, which approves it. After 30 days it fails: run the workflow again for a new approval"
         },
         {
-            "id": "98b7ea85-f8b5-11f1-8658-bc241187ad58",
+            "id": "50329bfc-f93e-11f1-b3d4-bc241187ad58",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `completed`{.state .completed}",
+            "config": {
+                "state": "completed"
+            }
+        },
+        {
+            "id": "50329c4f-f93e-11f1-a4cd-bc241187ad58",
             "name": "Register party on eRačun network",
             "provider": "gov-hr.eracun.register",
-            "notes": "Registers Invopop as the company's eRačun address, 9934:<OIB>. Skipped when the company keeps its address with another intermediary"
+            "notes": "Publishes the party's eRačun address (9934:<OIB>) at Invopop's MPS and in the AMS, also when another intermediary's MPS holds it: the AMS takes that as a move, which the party accepts in FiskAplikacija. Skipped when the party keeps its address with another intermediary"
         },
         {
-            "id": "98b7eadb-f8b5-11f1-8df1-bc241187ad58",
+            "id": "50329ca5-f93e-11f1-9fa1-bc241187ad58",
             "name": "Wait for confirmation in FiskAplikacija",
             "provider": "gov-hr.eracun.wait.confirmation",
-            "notes": "Waits until the company confirms the address in FiskAplikacija. Skipped when the company keeps its address with another intermediary"
+            "notes": "Waits until the party confirms Invopop's address in FiskAplikacija; fails after 30 days. Skipped when the party keeps its address with another intermediary"
         },
         {
-            "id": "98b7eb31-f8b5-11f1-b182-bc241187ad58",
-            "name": "Wait for fiscalization authorization in FiskAplikacija",
-            "provider": "gov-hr.agreement.wait.authorization",
-            "notes": "Waits until the company authorizes Invopop in FiskAplikacija"
+            "id": "50329cee-f93e-11f1-94fa-bc241187ad58",
+            "name": "Wait for authorization in FiskAplikacija",
+            "provider": "gov-hr.eracun.wait.authorization",
+            "notes": "Waits until the party authorises Invopop (OIB 80432461483) in FiskAplikacija, under Ovlaštenja za fiskalizaciju; fails after 30 days. In a sandbox workspace it passes at once, unchecked. Every registration waits for it, whatever its scope. Invopop sends and fiscalizes nothing for the party before it"
         },
         {
-            "id": "98b7eb86-f8b5-11f1-b358-bc241187ad58",
+            "id": "50329d34-f93e-11f1-941e-bc241187ad58",
             "name": "Set state",
             "provider": "silo.state",
             "summary": "Set state to `registered`{.state .registered}",
@@ -54,7 +63,7 @@ export const hrRegisterWorkflow = {
     ],
     "rescue": [
         {
-            "id": "98b7ebd9-f8b5-11f1-83bc-bc241187ad58",
+            "id": "50329d77-f93e-11f1-93d7-bc241187ad58",
             "name": "Set state",
             "provider": "silo.state",
             "summary": "Set state to `error`{.state .error}",
@@ -68,17 +77,17 @@ export const hrRegisterWorkflow = {
 ```json eRačun register party workflow
 {
     "name": "eRačun register party",
-    "description": "Register a Croatian company to send and receive eRačuni through Invopop: its agreement with Invopop, its eRačun address and its authorization in FiskAplikacija",
+    "description": "Register a party for the Croatian eRačun network and fiscalization: approve the party with Invopop, publish its eRačun address, and wait for the party to confirm the address and authorise Invopop in FiskAplikacija",
     "schema": "org/party",
     "steps": [
         {
-            "id": "98b0efb6-f8b5-11f1-a4e6-bc241187ad58",
-            "name": "Sign Invopop agreement",
-            "provider": "gov-hr.agreement.sign",
-            "notes": "Opens the agreement, where the company accepts Invopop's terms, and puts the onboarding link on the entry. Pick the scope in the step's form: Sending and receiving (the default) or Sending only, {\"scope\": \"sending-only\"}, for a company that keeps its eRačun address with another intermediary. Invopop fiscalizes and reports for every company"
+            "id": "502bf073-f93e-11f1-89e2-bc241187ad58",
+            "name": "Register party for eRačun approval",
+            "provider": "gov-hr.eracun.register.approval",
+            "notes": "Starts the party's approval and puts the onboarding link on the entry, where the party accepts Invopop's terms. Pick the scope in the step's form: Sending and receiving (the default) or Sending only, {\"scope\": \"sending-only\"}, for a party that keeps its eRačun address with another intermediary. Invopop fiscalizes and reports for every party"
         },
         {
-            "id": "98b7e841-f8b5-11f1-84ff-bc241187ad58",
+            "id": "50329a5b-f93e-11f1-b86c-bc241187ad58",
             "name": "Set state",
             "provider": "silo.state",
             "summary": "Set state to `processing`{.state .processing}",
@@ -87,31 +96,40 @@ export const hrRegisterWorkflow = {
             }
         },
         {
-            "id": "98b7ea16-f8b5-11f1-907e-bc241187ad58",
-            "name": "Wait for Invopop agreement upload",
-            "provider": "gov-hr.agreement.wait.approval",
-            "notes": "Waits until the signer completes the agreement and Invopop approves it"
+            "id": "50329b87-f93e-11f1-856f-bc241187ad58",
+            "name": "Wait for eRačun approval",
+            "provider": "gov-hr.eracun.wait.approval",
+            "notes": "Waits until the party accepts Invopop's terms at the onboarding link, which approves it. After 30 days it fails: run the workflow again for a new approval"
         },
         {
-            "id": "98b7ea85-f8b5-11f1-8658-bc241187ad58",
+            "id": "50329bfc-f93e-11f1-b3d4-bc241187ad58",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `completed`{.state .completed}",
+            "config": {
+                "state": "completed"
+            }
+        },
+        {
+            "id": "50329c4f-f93e-11f1-a4cd-bc241187ad58",
             "name": "Register party on eRačun network",
             "provider": "gov-hr.eracun.register",
-            "notes": "Registers Invopop as the company's eRačun address, 9934:<OIB>. Skipped when the company keeps its address with another intermediary"
+            "notes": "Publishes the party's eRačun address (9934:<OIB>) at Invopop's MPS and in the AMS, also when another intermediary's MPS holds it: the AMS takes that as a move, which the party accepts in FiskAplikacija. Skipped when the party keeps its address with another intermediary"
         },
         {
-            "id": "98b7eadb-f8b5-11f1-8df1-bc241187ad58",
+            "id": "50329ca5-f93e-11f1-9fa1-bc241187ad58",
             "name": "Wait for confirmation in FiskAplikacija",
             "provider": "gov-hr.eracun.wait.confirmation",
-            "notes": "Waits until the company confirms the address in FiskAplikacija. Skipped when the company keeps its address with another intermediary"
+            "notes": "Waits until the party confirms Invopop's address in FiskAplikacija; fails after 30 days. Skipped when the party keeps its address with another intermediary"
         },
         {
-            "id": "98b7eb31-f8b5-11f1-b182-bc241187ad58",
-            "name": "Wait for fiscalization authorization in FiskAplikacija",
-            "provider": "gov-hr.agreement.wait.authorization",
-            "notes": "Waits until the company authorizes Invopop in FiskAplikacija"
+            "id": "50329cee-f93e-11f1-94fa-bc241187ad58",
+            "name": "Wait for authorization in FiskAplikacija",
+            "provider": "gov-hr.eracun.wait.authorization",
+            "notes": "Waits until the party authorises Invopop (OIB 80432461483) in FiskAplikacija, under Ovlaštenja za fiskalizaciju; fails after 30 days. In a sandbox workspace it passes at once, unchecked. Every registration waits for it, whatever its scope. Invopop sends and fiscalizes nothing for the party before it"
         },
         {
-            "id": "98b7eb86-f8b5-11f1-b358-bc241187ad58",
+            "id": "50329d34-f93e-11f1-941e-bc241187ad58",
             "name": "Set state",
             "provider": "silo.state",
             "summary": "Set state to `registered`{.state .registered}",
@@ -122,7 +140,7 @@ export const hrRegisterWorkflow = {
     ],
     "rescue": [
         {
-            "id": "98b7ebd9-f8b5-11f1-83bc-bc241187ad58",
+            "id": "50329d77-f93e-11f1-93d7-bc241187ad58",
             "name": "Set state",
             "provider": "silo.state",
             "summary": "Set state to `error`{.state .error}",

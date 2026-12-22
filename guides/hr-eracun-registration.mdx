@@ -27,7 +27,7 @@ Once a company is registered, continue with the companion guides: [Issuing B2B i
 
 | - | Sandbox | Live |
 |---|---|---|
-| **Agreement** | Approved when the signer submits it | Checked, and reviewed by Invopop when a check fails |
+| **Approval** | Approved when the party accepts Invopop's terms | Checked, and reviewed by Invopop when a check fails |
 | **Authorization in FiskAplikacija** | Not checked | Checked with CIS |
 | **eRačun address** | Demo AMS | Production AMS |
 
@@ -36,15 +36,15 @@ Once a company is registered, continue with the companion guides: [Issuing B2B i
 Collect the following from the company:
 
 - **OIB**: the company's 11-digit OIB (*osobni identifikacijski broj*), also for a company that is not registered for VAT.
-- **Signer**: the person who accepts Invopop's terms for the company. Unless Invopop has marked your workspace as trusted, the signer uploads a photo or scan of their ID card or passport (PNG, JPEG or PDF, up to 4 MB).
+- **Representative**: the person who accepts Invopop's terms for the party.
 - **Email**: an email address of the company.
 - **Access to FiskAplikacija**: someone at the company who can sign in to [ePorezna](https://e-porezna.porezna-uprava.hr) and open FiskAplikacija.
 
 ## What Invopop does for the company
 
-FiskAplikacija names three roles for an intermediary: exchange, fiscalization and eReporting. Invopop always fiscalizes and reports for the company. For exchange, pick one of two options in the **Scope** field of the **Sign Invopop agreement** step:
+FiskAplikacija names three roles for an intermediary: exchange, fiscalization and eReporting. Invopop always fiscalizes and reports for the company. For exchange, pick one of two options in the **Scope** field of the **Register party for eRačun approval** step:
 
-| **Scope** in the **Sign Invopop agreement** step | What Invopop does | Config |
+| **Scope** in the **Register party for eRačun approval** step | What Invopop does | Config |
 |---|---|---|
 | **Sending and receiving** (default) | Delivers the company's invoices and rejections, and becomes its eRačun address to receive its invoices | `{"scope": "sending-and-receiving"}`, or none |
 | **Sending only** | Delivers the company's invoices and rejections. The company keeps its eRačun address with another intermediary | `{"scope": "sending-only"}` |
@@ -90,14 +90,17 @@ All of the following steps must be carried out from the [Invopop Console](https:
 ### How it works
 
 <Steps>
-  <Step title="Sign Invopop agreement">
-    Checks that the party has a Croatian tax ID with its OIB. It then publishes the link to the agreement page in the party's `meta`, with the key `approval-link`.
+  <Step title="Register party for eRačun approval">
+    Checks that the party has a Croatian tax ID with its OIB. It then starts the party's approval, and publishes the link to the onboarding page in the party's `meta`, with the key `approval-link`.
   </Step>
   <Step title="Set state → Processing">
     Sets the state of the party entry to `processing`.
   </Step>
-  <Step title="Wait for Invopop agreement upload">
-    Waits until the signer completes the agreement and Invopop approves it.
+  <Step title="Wait for eRačun approval">
+    Waits until the party accepts Invopop's terms and Invopop approves it.
+  </Step>
+  <Step title="Set state → Completed">
+    Sets the state of the party entry to `completed`.
   </Step>
   <Step title="Register party on eRačun network">
     Registers Invopop as the company's eRačun address, `9934:<OIB>`, in the AMS.
@@ -105,7 +108,7 @@ All of the following steps must be carried out from the [Invopop Console](https:
   <Step title="Wait for confirmation in FiskAplikacija">
     Waits until the company confirms the address in FiskAplikacija, and the AMS publishes it.
   </Step>
-  <Step title="Wait for fiscalization authorization in FiskAplikacija">
+  <Step title="Wait for authorization in FiskAplikacija">
     Waits until the company authorizes Invopop in FiskAplikacija. In a sandbox workspace, the step passes without a check: CIS test cannot see the authorizations in FiskAplikacija.
   </Step>
   <Step title="Set state → Registered">
@@ -113,27 +116,27 @@ All of the following steps must be carried out from the [Invopop Console](https:
   </Step>
 </Steps>
 
-Each wait checks once a day and fails after 30 days. To try again, run the workflow again on the same party. An agreement still in Invopop's review after 30 days is the exception: contact support. If a step fails, the workflow sets the state to `error`.
+Each wait checks once a day and fails after 30 days. To try again, run the workflow again on the same party. An approval still in Invopop's review after 30 days is the exception: contact support. If a step fails, the workflow sets the state to `error`.
 
 ## Register a company
 
 <Steps>
   <Step title="Upload the company">
-    Upload the company as a [party](https://docs.gobl.org/draft-0/org/party) with the [Create an entry](/api-ref/silo/entries/create-an-entry-put) endpoint, or create it in the Console. The party needs a Croatian `tax_id` whose `code` is the company's OIB. Also give the company's email in `emails` and the signer as the first person in `people`: the signer fills in whatever is missing on the agreement page.
+    Upload the company as a [party](https://docs.gobl.org/draft-0/org/party) with the [Create an entry](/api-ref/silo/entries/create-an-entry-put) endpoint, or create it in the Console. The party needs a Croatian `tax_id` whose `code` is the company's OIB. Also give the party's email in `emails` and the representative as the first person in `people`: the representative fills in whatever is missing on the onboarding page.
 
     <Company />
   </Step>
   <Step title="Run the registration workflow">
     Run the registration workflow on the party, with the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint or with **Run workflow** in the Console. The party's state changes to `processing`.
   </Step>
-  <Step title="Send the link to the signer">
-    Open the party in the Console and copy the link from the **Meta** tab, or [fetch the entry](/api-ref/silo/entries/fetch-an-entry) and read the `link_url` of the `meta` row with the key `approval-link`. Send the link to the signer.
+  <Step title="Send the link to the representative">
+    Open the party in the Console and copy the link from the **Meta** tab, or [fetch the entry](/api-ref/silo/entries/fetch-an-entry) and read the `link_url` of the `meta` row with the key `approval-link`. Send the link to the representative.
   </Step>
-  <Step title="The signer completes the agreement">
-    The signer checks the company's details, accepts Invopop's terms (in Croatian or English), uploads an ID and submits. Invopop then approves the agreement.
+  <Step title="The representative accepts Invopop's terms">
+    The representative checks the party's details, accepts Invopop's terms (in Croatian or English) and submits. Invopop then approves the party.
   </Step>
   <Step title="The company completes the steps in FiskAplikacija">
-    Once the agreement is approved, the same page lists the steps left in FiskAplikacija, which the company opens through ePorezna:
+    Once the party is approved, the same page lists the steps left in FiskAplikacija, which the company opens through ePorezna:
 
     - **Confirm your eRačun address**: confirm the address that Invopop registered, `9934:<OIB>`.
     - **Authorize Invopop**: on the administration page, open the *Ovlaštenja za fiskalizaciju* tab and add a *Novo ovlaštenje* with Invopop's OIB, `80432461483`.
@@ -154,13 +157,13 @@ A company that already receives its eRačuni through another intermediary has tw
 
 ### Send only
 
-To register a company that receives its eRačuni through another intermediary, set **Scope** to **Sending only** in the **Sign Invopop agreement** step (config `{"scope": "sending-only"}`). **Register party on eRačun network** and **Wait for confirmation in FiskAplikacija** then end `SKIP`. The company sends through Invopop, and keeps its eRačun address where it is.
+To register a company that receives its eRačuni through another intermediary, set **Scope** to **Sending only** in the **Register party for eRačun approval** step (config `{"scope": "sending-only"}`). **Register party on eRačun network** and **Wait for confirmation in FiskAplikacija** then end `SKIP`. The company sends through Invopop, and keeps its eRačun address where it is.
 
 Several workspaces can send for the same company, each with its own registration. Only one can receive for it, because the AMS holds one address per company. **Register party on eRačun network** fails with the code `conflict` when another Invopop workspace already receives for the company.
 
 ## Unregister a company
 
-Unregistering removes the company's eRačun address from the AMS, then ends the company's agreement. After that, Invopop does not send, receive or report for the company. If you registered the company on more than one party entry in the workspace, run the workflow on each of them.
+Unregistering removes the company's eRačun address from the AMS, then ends the party's approval. After that, Invopop does not send, receive or report for the company. If you registered the company on more than one party entry in the workspace, run the workflow on each of them.
 
 <Warning>
   The authorization stays in FiskAplikacija. Only the company can revoke it there.
