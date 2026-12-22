@@ -19,7 +19,7 @@ export const hrRejectWorkflow = {
         },
         {
             "id": "9516594d-f8a3-11f1-bbbc-bc241187ad58",
-            "name": "Generate UBL application response",
+            "name": "Generate UBL document",
             "provider": "ubl.generate",
             "summary": "Croatia eRačun UBL Application Response V1",
             "config": {
@@ -31,9 +31,28 @@ export const hrRejectWorkflow = {
         },
         {
             "id": "95165a64-f8a3-11f1-b6a2-bc241187ad58",
-            "name": "Deliver and report rejection",
+            "name": "Send, fiscalize and report eRačun",
             "provider": "gov-hr.eracun.send",
-            "notes": "Delivers the rejection to the supplier on the eRačun network (the supplier's address is looked up here), then reports it to the Tax Administration (CIS), as far as the company's registration has sending and reporting. When the supplier has no eRačun address on two lookups 15 minutes apart, it reports the rejection alone: tell the supplier another way. While CIS does not hold the invoice as received (S009, S012), it tries again every 8 hours for up to 7 days. Rejecting is final: CIS takes one rejection per invoice (S010), and a second entry that rejects the same invoice ends KO (duplicate)"
+            "notes": "Delivers the rejection to the supplier on the eRačun network (the supplier's address is looked up here), then reports it to the Tax Administration (CIS). When the supplier has no eRačun address on two lookups 15 minutes apart, it reports the rejection alone and ends OK no-recipient, so the entry is set to registered, not sent: tell the supplier another way. While CIS does not hold the invoice as received (S009, S012), it tries again every 8 hours for up to 7 days. Rejecting is final: CIS takes one rejection per invoice (S010), and a second entry that rejects the same invoice ends KO (duplicate)",
+            "next": [
+                {
+                    "status": "NA",
+                    "code": "no-recipient",
+                    "steps": [
+                        {
+                            "id": "593d3f84-fd77-11f1-9497-42010a0a0009",
+                            "name": "Set state",
+                            "provider": "silo.state",
+                            "summary": "Set state to `registered`{.state .registered}",
+                            "config": {
+                                "state": "registered"
+                            },
+                            "notes": "Nothing was delivered: CIS holds the report, and the receiver has to get the document another way"
+                        }
+                    ],
+                    "stop": true
+                }
+            ]
         },
         {
             "id": "95165b27-f8a3-11f1-9967-bc241187ad58",
@@ -80,7 +99,7 @@ export const hrRejectWorkflow = {
         },
         {
             "id": "9516594d-f8a3-11f1-bbbc-bc241187ad58",
-            "name": "Generate UBL application response",
+            "name": "Generate UBL document",
             "provider": "ubl.generate",
             "summary": "Croatia eRačun UBL Application Response V1",
             "config": {
@@ -92,9 +111,28 @@ export const hrRejectWorkflow = {
         },
         {
             "id": "95165a64-f8a3-11f1-b6a2-bc241187ad58",
-            "name": "Deliver and report rejection",
+            "name": "Send, fiscalize and report eRačun",
             "provider": "gov-hr.eracun.send",
-            "notes": "Delivers the rejection to the supplier on the eRačun network (the supplier's address is looked up here), then reports it to the Tax Administration (CIS), as far as the company's registration has sending and reporting. When the supplier has no eRačun address on two lookups 15 minutes apart, it reports the rejection alone: tell the supplier another way. While CIS does not hold the invoice as received (S009, S012), it tries again every 8 hours for up to 7 days. Rejecting is final: CIS takes one rejection per invoice (S010), and a second entry that rejects the same invoice ends KO (duplicate)"
+            "notes": "Delivers the rejection to the supplier on the eRačun network (the supplier's address is looked up here), then reports it to the Tax Administration (CIS). When the supplier has no eRačun address on two lookups 15 minutes apart, it reports the rejection alone and ends OK no-recipient, so the entry is set to registered, not sent: tell the supplier another way. While CIS does not hold the invoice as received (S009, S012), it tries again every 8 hours for up to 7 days. Rejecting is final: CIS takes one rejection per invoice (S010), and a second entry that rejects the same invoice ends KO (duplicate)",
+            "next": [
+                {
+                    "status": "NA",
+                    "code": "no-recipient",
+                    "steps": [
+                        {
+                            "id": "593d3f84-fd77-11f1-9497-42010a0a0009",
+                            "name": "Set state",
+                            "provider": "silo.state",
+                            "summary": "Set state to `registered`{.state .registered}",
+                            "config": {
+                                "state": "registered"
+                            },
+                            "notes": "Nothing was delivered: CIS holds the report, and the receiver has to get the document another way"
+                        }
+                    ],
+                    "stop": true
+                }
+            ]
         },
         {
             "id": "95165b27-f8a3-11f1-9967-bc241187ad58",
