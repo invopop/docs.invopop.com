@@ -211,9 +211,9 @@ paths:
         registered in the Annuaire. Invopop then generates and signs its
         own mandate, which replaces it.
 
-        Identity verification is still required. Call `POST /identity`
-        before or after this endpoint, then call `POST /confirm` to
-        finalise.
+        Identity verification is still required, unless Invopop has
+        marked your workspace as trusted. Call `POST /identity` before or
+        after this endpoint, then call `POST /confirm` to finalise.
 
         If the customer has no signed mandate, accept the general terms
         with `POST /sign` instead.
@@ -285,7 +285,9 @@ paths:
       summary: Upload an identity document image
       description: |-
         Stores one face of the signer's identity document. Required
-        before calling `POST /confirm`.
+        before calling `POST /confirm`, unless Invopop has marked your
+        workspace as trusted. In that case, skip this call: it fails with
+        `400`.
 
         Call once per `view`:
 
@@ -305,7 +307,22 @@ paths:
         "204":
           description: Identity image stored.
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: |-
+            Request was malformed or failed validation, or your workspace
+            is trusted and doesn't need an identity document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                invalid:
+                  summary: Missing field
+                  value:
+                    error: "data is required"
+                trusted:
+                  summary: Trusted workspace
+                  value:
+                    error: "identity verification is not required for a trusted owner"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -367,9 +384,10 @@ paths:
 
         - **General terms**: accept them with `POST /sign`, or upload a
           signed mandate with `POST /agreement`.
-        - **Identity document**: upload it with `POST /identity`.
+        - **Identity document**: upload it with `POST /identity`. Skip it
+          if Invopop has marked your workspace as trusted.
 
-        Fails with `400` when one of them is missing.
+        Fails with `400` when a required one is missing.
 
         Once a decision is made, calling this endpoint again returns the
         same decision.
