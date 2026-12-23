@@ -99,9 +99,7 @@ The lookup and the takeovers only work in live workspaces. A party registered fo
 
 ## Reading migrations
 
-The France dashboard's **Migrations** tab lists every takeover request involving your workspace's addresses, newest first. In the Console, open the **Apps** view, select the **France** app, and switch to the **Migrations** tab. A workspace with no takeovers shows **No migrations yet**.
-
-Each row shows the New PA and Old PA, the Status, the SIREN, the Role, the company's Denomination, the Request number, the number of Endpoints (addresses) it covers, the New PA and Old PA matricules, and, for failed takeovers, the Failure reason.
+You can read takeover requests in the France dashboard or through the API. The dashboard has one row per request. The API returns one item per address.
 
 The Role tells you which side of the exchange Invopop is on:
 
@@ -110,26 +108,54 @@ The Role tells you which side of the exchange Invopop is on:
 | Outgoing | Invopop is the new PA, taking over an address from another platform. |
 | Incoming | Another platform asked to take over one of your addresses. Invopop is the old PA. |
 
-| Status | Role | Meaning |
-|---|---|---|
-| <Badge color="gray">Created</Badge> | Outgoing | The request is built but not sent yet. |
-| <Badge color="blue">Sent</Badge> | Outgoing | The request was emailed to the old PA. |
-| <Badge color="blue">Acknowledged</Badge> | Outgoing | The old PA acknowledged the request. |
-| <Badge color="purple">Responded</Badge> | Outgoing, Incoming | Outgoing: the old PA agreed; the Peppol migration code is still to follow. Incoming: your answer has been sent to the new PA, but not every address has a final answer yet. |
-| <Badge color="blue">Received</Badge> | Incoming | The request is waiting for answers. |
-| <Badge color="green">Completed</Badge> | Outgoing, Incoming | The migration has been completed, either accepted or rejected. |
-| <Badge color="red">Failed</Badge> | Outgoing | The takeover failed, failure reason is logged in the launcher. |
-| <Badge color="gray">Cancelled</Badge> | Outgoing | The takeover is no longer needed, for example because the old PA released the address or it moved to another platform. |
+<Tabs>
+  <Tab title="Dashboard">
+    The France dashboard's **Migrations** tab lists every takeover request involving your workspace's addresses, newest first. In the Console, open the **Apps** view, select the **France** app, and switch to the **Migrations** tab. A workspace with no takeovers shows **No migrations yet**.
 
-An outgoing takeover moves from **Created** to **Sent**, **Acknowledged**, **Responded** and **Completed**, or ends as **Failed** or **Cancelled**. An incoming request moves from **Received** to **Responded** once your answer is sent, and to **Completed** once every address has a final answer. 
+    Each row shows the New PA and Old PA, the Status, the SIREN, the Role, the company's Denomination, the Request number, the number of Endpoints (addresses) it covers, the New PA and Old PA matricules, and, for failed takeovers, the Failure reason.
 
-The Failure reason explains why an outgoing takeover failed: for example, the old PA rejected it or put it on hold because of a dispute, accepted it without a migration code, sent a reply that couldn't be read, or the request email couldn't be sent. For a cancelled takeover, it explains why the request was no longer needed: the old PA released the address before answering, so Invopop registers it normally, or the address moved to another platform, so Invopop sends a new request to its current holder. If the reason is unclear, contact Invopop support.
+    <div className="[&_td]:!whitespace-normal">
 
-<Note>
-Clicking a row opens a read-only side panel titled **SIREN** followed by the party's SIREN, with one **Details** block per address: its Endpoint, the Silo entry ID, the Decision, and the Reason and Effective Date when they are set.
-</Note>
+    | Status | Role | Meaning |
+    |---|---|---|
+    | <Badge color="gray">Created</Badge> | Outgoing | The request is built but not sent yet. |
+    | <Badge color="blue">Sent</Badge> | Outgoing | The request was emailed to the old PA. |
+    | <Badge color="blue">Acknowledged</Badge> | Outgoing | The old PA acknowledged the request. |
+    | <Badge color="purple">Responded</Badge> | Outgoing, Incoming | Outgoing: the old PA agreed; the Peppol migration code is still to follow. Incoming: your answer has been sent to the new PA, but not every address has a final answer yet. |
+    | <Badge color="blue">Received</Badge> | Incoming | The request is waiting for answers. |
+    | <Badge color="green">Completed</Badge> | Outgoing, Incoming | The migration has been completed, either accepted or rejected. |
+    | <Badge color="red">Failed</Badge> | Outgoing | The takeover failed, failure reason is logged in the launcher. |
+    | <Badge color="gray">Cancelled</Badge> | Outgoing | The takeover is no longer needed, for example because the old PA released the address or it moved to another platform. |
 
-The Decision is your answer on an incoming request, or the old PA's answer on an outgoing one. It stays blank until the address is answered.
+    </div>
+
+    An outgoing takeover moves from **Created** to **Sent**, **Acknowledged**, **Responded** and **Completed**, or ends as **Failed** or **Cancelled**. An incoming request moves from **Received** to **Responded** once your answer is sent, and to **Completed** once every address has a final answer.
+
+    The Failure reason explains why an outgoing takeover failed: for example, the old PA rejected it or put it on hold because of a dispute, accepted it without a migration code, sent a reply that couldn't be read, or the request email couldn't be sent. For a cancelled takeover, it explains why the request was no longer needed: the old PA released the address before answering, so Invopop registers it normally, or the address moved to another platform, so Invopop sends a new request to its current holder. If the reason is unclear, contact Invopop support.
+
+    <Note>
+    Clicking a row opens a read-only side panel titled **SIREN** followed by the party's SIREN, with one **Details** block per address: its Endpoint, the Silo entry ID, the [Decision](#decision-codes), and the Reason and Effective Date when they are set.
+    </Note>
+  </Tab>
+  <Tab title="API" id="reading-migrations-through-the-api">
+    The France app's API is authenticated with the enrollment token, like the other `/apps/gov-fr` endpoints:
+
+    - [List migrations](/api-ref/apps/gov-fr/migrations-list) (`GET /apps/gov-fr/v1/migrations`) returns one item per address in every migration of the workspace, newest first, in both roles.
+    - [List a silo entry's migrations](/api-ref/apps/gov-fr/migrations-entry) (`GET /apps/gov-fr/v1/migrations/{silo_entry_id}`) returns the items for the address registered by one silo entry. Use it to find out whether an address has a request waiting for an answer.
+    - [Answer a migration request](/api-ref/apps/gov-fr/migration-answer) (`POST /apps/gov-fr/v1/migrations/{silo_entry_id}`) accepts or refuses the request, like the takeover form.
+
+    Both lists page with `offset` and `limit` (default `25`, maximum `200`), counted in items, and return a `next_offset` while more results remain. Each item is one address of one request, with:
+
+    - `identifier`: the directory address (endpoint) the item refers to, as it appears in the PPF Annuaire.
+    - `status`: `pending` until the address has a final answer, then `accepted` or `rejected`. An outgoing request that fails without an agreement is `failed`, and one that is no longer needed, because the old PA released the address or it moved to another platform, is `cancelled`, even if the old PA had already answered.
+    - `effective_date`: the agreed date once the address is answered, otherwise the requested one.
+    - `decisions`: the answers given so far, with their [response code](#decision-codes) (`ACCP`, `ACWC`, `RJCT`, ...) and Peppol migration code. On an incoming item they are your answers; on an outgoing one, the old PA's.
+  </Tab>
+</Tabs>
+
+### Decision codes
+
+The Decision is your answer on an incoming request, or the old PA's answer on an outgoing one. In the dashboard, it stays blank until the address is answered.
 
 | Decision | Meaning |
 |---|---|
@@ -138,21 +164,6 @@ The Decision is your answer on an incoming request, or the old PA's answer on an
 | `ACSP` | Accepted in principle; the final answer and Peppol migration code will follow. |
 | `RJCT` | Rejected. |
 | `PDNG` | On hold because of a dispute (outgoing only). |
-
-### Reading migrations through the API
-
-The same data is available through the France app's API, authenticated with the enrollment token like the other `/apps/gov-fr` endpoints:
-
-- [List migrations](/api-ref/apps/gov-fr/migrations-list) (`GET /apps/gov-fr/v1/migrations`) returns one item per address in every migration of the workspace, newest first, in both roles.
-- [List a silo entry's migrations](/api-ref/apps/gov-fr/migrations-entry) (`GET /apps/gov-fr/v1/migrations/{silo_entry_id}`) returns the items for the address registered by one silo entry. Use it to find out whether an address has a request waiting for an answer.
-- [Answer a migration request](/api-ref/apps/gov-fr/migration-answer) (`POST /apps/gov-fr/v1/migrations/{silo_entry_id}`) accepts or refuses the request, like the takeover form.
-
-Both lists page with `offset` and `limit` (default `25`, maximum `200`), counted in items, and return a `next_offset` while more results remain. Each item is one address of one request, with:
-
-- `identifier`: the directory address (endpoint) the item refers to, as it appears in the PPF Annuaire.
-- `status`: `pending` until the address has a final answer, then `accepted` or `rejected`. An outgoing request that fails without an agreement is `failed`, and one that is no longer needed, because the old PA released the address or it moved to another platform, is `cancelled`, even if the old PA had already answered.
-- `effective_date`: the agreed date once the address is answered, otherwise the requested one.
-- `decisions`: the answers given so far, with their response code (`ACCP`, `ACWC`, `RJCT`, ...) and Peppol migration code. On an incoming item they are your answers; on an outgoing one, the old PA's.
 
 ## Testing incoming migrations in sandbox
 
