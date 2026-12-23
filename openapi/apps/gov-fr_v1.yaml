@@ -24,8 +24,9 @@ paths:
       operationId: lookupDirectoryBySIREN
       summary: Look up directory entries by SIREN
       description: |-
-        Returns all entries from the PPF Annuaire that
-        match the given French SIREN.
+        Returns the entries in effect today in the PPF Annuaire that
+        match the given French SIREN. Entries that have ended, or that
+        start later, are left out.
       parameters:
         - name: siren
           in: path
@@ -60,9 +61,9 @@ paths:
                         Nature: "M"
                         Identifier: "269909452"
                         Suffix: ""
-                        StartDate: "20251227"
+                        StartDate: "2025-12-27"
                         EndDate: ""
-                        EffectiveEndDate: "20280402"
+                        EffectiveEndDate: "2028-04-02"
                         CreatedAt: "2026-01-15T10:00:00Z"
                         UpdatedAt: "2026-01-15T10:00:00Z"
                 paginated:
@@ -79,9 +80,9 @@ paths:
                         Nature: "M"
                         Identifier: "269909452"
                         Suffix: ""
-                        StartDate: "20251227"
+                        StartDate: "2025-12-27"
                         EndDate: ""
-                        EffectiveEndDate: "20280402"
+                        EffectiveEndDate: "2028-04-02"
                         CreatedAt: "2026-01-15T10:00:00Z"
                         UpdatedAt: "2026-01-15T10:00:00Z"
                     next_offset: 1
@@ -143,9 +144,9 @@ paths:
                         Nature: "M"
                         Identifier: "269909452_suffixe1"
                         Suffix: "suffixe1"
-                        StartDate: "20251227"
+                        StartDate: "2025-12-27"
                         EndDate: ""
-                        EffectiveEndDate: "20280402"
+                        EffectiveEndDate: "2028-04-02"
                         CreatedAt: "2026-01-15T10:00:00Z"
                         UpdatedAt: "2026-01-15T10:00:00Z"
         "400":
@@ -162,13 +163,12 @@ paths:
       operationId: fetchEntryAgreement
       summary: Download the agreement PDF
       description: |-
-        Returns the current agreement PDF for the silo entry. If the
-        signer has already completed the signing step, the signed
-        mandate is returned; otherwise the unsigned template is
-        returned pre-filled with the party's details.
+        Returns the party's mandate once it has been uploaded with
+        `POST /agreement` or issued at registration. Until then, returns
+        the unsigned mandate, pre-filled with the party's details.
 
-        Fails with `422` when any required party or signer field is
-        missing from the silo envelope.
+        Fails with `400` when a party or representative field that the
+        unsigned mandate needs is missing from the silo entry.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
       responses:
@@ -179,10 +179,20 @@ paths:
               schema:
                 type: string
                 format: binary
+        "400":
+          description: |-
+            A party or representative field that the unsigned mandate
+            needs is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "missing required fields for agreement \"pa-agreement\": person_surname"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -194,12 +204,15 @@ paths:
       summary: Upload a pre-signed agreement
       description: |-
         Stores a mandate that the customer has signed outside Invopop.
-        Satisfies the `agreement` step on the approval flow.
+        The upload also accepts Invopop's general terms, so you don't
+        need to call `POST /sign`.
 
-        Identity verification is still required; call `POST /identity`
+        Identity verification is still required. Call `POST /identity`
         before or after this endpoint, then call `POST /confirm` to
-        finalise. For in-app signing, use `POST /sign` instead of this
-        endpoint.
+        finalise.
+
+        If the customer has no signed mandate, accept the general terms
+        with `POST /sign` instead.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
       requestBody:
@@ -216,7 +229,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -254,7 +267,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -267,8 +280,8 @@ paths:
       operationId: uploadEntryIdentity
       summary: Upload an identity document image
       description: |-
-        Stores one face of the signer's identity document. Required on
-        both signing paths before calling `POST /confirm`.
+        Stores one face of the signer's identity document. Required
+        before calling `POST /confirm`.
 
         Call once per `view`:
 
@@ -292,7 +305,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -301,39 +314,35 @@ paths:
   /apps/gov-fr/v1/entry/{silo_entry_id}/sign:
     post:
       operationId: signEntry
-      summary: Sign the agreement mandate
+      summary: Accept the general terms
       description: |-
-        Stamps the signer's signature onto the generated mandate PDF
-        and stores the result as the entry's signed agreement. Satisfies
-        the `sign` step on the approval flow.
+        Records that the party's representative accepts Invopop's general
+        terms. Show them the terms first, with `GET /terms`.
 
-        Two modes:
+        This call doesn't sign the mandate. Invopop issues and signs it
+        when the party is registered in the Annuaire.
 
-        - **Drawn**: pass a PNG or JPEG image (≤ 4 MB) in `signature`.
-          The image is inked onto the signature box.
-        - **Typed**: omit `signature` or send an empty value. The
-          signer's name is rendered as a typed signature.
-
-        Requires the silo entry to have signer fields set (given name,
-        surname, and identity number) before calling. Use together with
-        `POST /identity`, then call `POST /confirm` to finalise.
+        The body is optional. Once the party is approved, the call has no
+        effect. Next, upload the identity document with `POST /identity`,
+        then call `POST /confirm` to finalise.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/SignatureSubmit"
+            example: {}
       responses:
         "204":
-          description: Signature stamped and stored as the signed agreement.
+          description: General terms accepted.
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -350,17 +359,33 @@ paths:
         `agreement.wait.approval` task so the onboarding workflow
         continues.
 
-        Identity verification (`POST /identity`) is required on both
-        paths. In addition:
+        Before you call it:
 
-        - **In-app signing**: `POST /sign` must have been called.
-        - **Pre-signed PDF**: `POST /agreement` must have been called.
+        - **General terms**: accept them with `POST /sign`, or upload a
+          signed mandate with `POST /agreement`.
+        - **Identity document**: upload it with `POST /identity`.
 
-        Returns the approval flow status. A `submitted` status means
-        the submission is under review; the workflow will advance once
-        a decision is made.
+        Fails with `400` when one of them is missing.
+
+        Once a decision is made, calling this endpoint again returns the
+        same decision.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: false
+        description: Only used in sandbox, to simulate a rejection.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmSubmit"
+            examples:
+              confirm:
+                summary: Confirm the submission
+                value: {}
+              reject:
+                summary: Simulate a rejection (sandbox only)
+                value:
+                  response: "reject"
       responses:
         "200":
           description: Submission confirmed. Returns the approval flow status.
@@ -373,12 +398,21 @@ paths:
                   summary: Awaiting approval decision
                   value:
                     status: "submitted"
+                accepted:
+                  summary: Party approved
+                  value:
+                    status: "accepted"
+                rejected:
+                  summary: Party rejected (simulated in sandbox)
+                  value:
+                    status: "rejected"
+                    notes: "Simulated rejection (sandbox)."
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -1170,16 +1204,16 @@ components:
           example: "suffixe1"
         StartDate:
           type: string
-          description: Date from which this entry is active in the Annuaire, as `YYYYMMDD`.
-          example: "20251227"
+          description: Date from which this entry is active in the Annuaire, as `YYYY-MM-DD`.
+          example: "2025-12-27"
         EndDate:
           type: string
-          description: Scheduled end date of the entry as `YYYYMMDD`, when set.
+          description: Scheduled end date of the entry as `YYYY-MM-DD`, when set.
           example: ""
         EffectiveEndDate:
           type: string
-          description: Effective end date as `YYYYMMDD`, once the entry has been deactivated.
-          example: "20280402"
+          description: Effective end date as `YYYY-MM-DD`, once the entry has been deactivated.
+          example: "2028-04-02"
         CreatedAt:
           type: string
           format: date-time
@@ -1453,10 +1487,20 @@ components:
         signature:
           type: string
           format: byte
+          deprecated: true
           description: |-
-            Base64-encoded PNG or JPEG image of the drawn signature,
-            maximum 4 MB. Omit or leave empty to render the signer's
-            name as a typed signature.
+            Deprecated. Accepted for older integrations and ignored. Leave
+            it out.
+
+    ConfirmSubmit:
+      type: object
+      properties:
+        response:
+          type: string
+          description: |-
+            Sandbox only. `reject` simulates a rejection. Any other value,
+            or no body, approves the party.
+          example: "reject"
 
     ConfirmResponse:
       type: object
@@ -1464,8 +1508,18 @@ components:
       properties:
         status:
           type: string
-          description: Current status of the approval flow after finalisation.
+          description: |-
+            Status of the approval.
+
+              - `submitted` - Under review. The workflow continues once a decision is made.
+              - `accepted` - The party is approved, and the registration continues.
+              - `rejected` - The party is rejected. `notes` gives the reason.
+          enum: ["submitted", "accepted", "rejected"]
           example: "submitted"
+        notes:
+          type: string
+          description: Reason for the rejection. Only returned when `status` is `rejected`.
+          example: "Simulated rejection (sandbox)."
 
     ListMigrationsResponse:
       type: object
@@ -1753,6 +1807,17 @@ components:
           example:
             error: "directory API is only available for live workspaces"
 
+    EntryForbidden:
+      description: |-
+        Access denied. The entry API works in both sandbox and live
+        workspaces.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "access-denied"
+
     NotFound:
       description: The referenced silo entry or party could not be found.
       content:
@@ -1764,15 +1829,15 @@ components:
 
     UnprocessableEntity:
       description: |-
-        The request is well-formed but cannot be processed — for example
-        the agreement PDF cannot be generated because the draft party is
-        incomplete, or the uploaded signature failed validation.
+        The request is well-formed but cannot be processed. For example,
+        the registration workflow has not opened the party's onboarding
+        yet.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: "draft party is missing signer details"
+            error: "approval not opened"
 
     InternalServerError:
       description: An unexpected server-side error occurred.
