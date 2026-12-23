@@ -68,12 +68,10 @@ The company has **5 business days** from the request's arrival to answer. This d
 
 ## Outgoing takeovers
 
-To take over an address another PA holds, set that PA's 4-digit platform number under the `fr-former-matricule` meta key of the party, before you run the registration workflow. The mandate then names the former PA. To find the number, see [Check before you register](#check-before-you-register).
-
-The company must agree to the takeover. In the registration wizard, the key adds a confirmation box that the representative has to tick. The [entry API](/guides/fr-pa-registration#entry-api) has no step for this: ask for it in your own interface. The API doesn't ask you for proof.
+When you register an address another PA holds, Invopop starts a takeover. You don't need to set anything on the party: Invopop reads the current PA from the Annuaire. To know in advance, see [Check before you register](#check-before-you-register).
 
 <Warning>
-  If another PA holds the address, Invopop sends the takeover request even when `fr-former-matricule` is not set. In that case, nobody asks the company to confirm, and the mandate doesn't name the former PA.
+  No step asks the company to confirm the takeover, in the registration wizard or in the [entry API](/guides/fr-pa-registration#entry-api). Get its agreement before you run the registration workflow. The API doesn't ask you for proof.
 </Warning>
 
 When you run the [PPF register supplier](/guides/fr-pa-registration#ppf-register-supplier-workflow) workflow for that address, **Register party in Directory** (`gov-fr.directory.register`) sends a `MOBILITY_REQUEST` to that PA, with the mandate's number and signature date, and waits for its answer. Once the takeover is accepted, Invopop registers the line with the agreed effective date, and the step stays queued until that date.
@@ -91,7 +89,7 @@ To know whether an address needs a takeover, [look up the company's SIREN](/api-
 | No result | No. The lookup found no platform holding the address. |
 | `PlatformID` is `0101` | No. Invopop already holds the address. |
 | `PlatformID` is `9998` and `EndDate` is empty | No. This is the PPF's default line. |
-| Anything else | Yes. Use the `PlatformID` as the value of `fr-former-matricule`. |
+| Anything else | Yes. The `PlatformID` is the platform that holds the address. |
 
 The registration checks the Annuaire again when it runs. If it finds another PA on the address, it sends the request, whatever the lookup returned.
 
