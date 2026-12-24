@@ -9,6 +9,7 @@ import WorkflowExample, { esNoverifactuInvoiceWorkflow } from '/snippets/workflo
 import CancelInvoice, { esNoverifactuCancelWorkflow } from '/snippets/workflows/es/noverifactu-cancel.mdx';
 import VerifyRecords, { esNoverifactuVerifyWorkflow } from '/snippets/workflows/es/noverifactu-verify.mdx';
 import ExportRecords, { esNoverifactuExportWorkflow } from '/snippets/workflows/es/noverifactu-export.mdx';
+import SendRecords, { esNoverifactuSendWorkflow } from '/snippets/workflows/es/noverifactu-send.mdx';
 import ExamplesAccordion from '/snippets/invoices/es/accordion.mdx';
 import CreditNote from '/snippets/invoices/es/verifactu-credit-note.mdx';
 import CorrectiveInvoice from '/snippets/invoices/es/verifactu-corrective.mdx';
@@ -18,7 +19,7 @@ import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 
 ## Introduction
 
-NO VERI\*FACTU is one of the two compliance modalities defined by Spain's Real Decreto 1007/2023. In this modality, invoicing records are **not** sent to the AEAT in real time. Instead, they are digitally signed using XAdES Enveloped Signature, chained to the previous record, and stored to guarantee integrity and inalterability. Records are only submitted to the AEAT upon explicit requirement, using an [export](#export-records).
+NO VERI\*FACTU is one of the two compliance modalities defined by Spain's Real Decreto 1007/2023. In this modality, invoicing records are **not** sent to the AEAT in real time. Instead, they are digitally signed using XAdES Enveloped Signature, chained to the previous record, and stored to guarantee integrity and inalterability. Records are only handed over to the AEAT upon explicit requirement, by [sending them](#send-records-to-the-aeat) to answer it, or with an [export](#export-records).
 
 ## Prerequisites
 
@@ -305,6 +306,51 @@ When the AEAT requires it, a supplier must hand over its records for a period. A
   </Step>
   <Step title="Download the archive">
     Download the supplier's latest export with the [Download NO VERI\*FACTU export](/api-ref/apps/gov-es/noverifactu-export) endpoint, using the supplier's silo entry ID and the type of records, `invoices` or `events`.
+  </Step>
+</Steps>
+
+## Send records to the AEAT
+
+When the AEAT sends a supplier a requirement for its invoice records, the supplier can answer it by sending them through the AEAT's web service for requirements. The supplier's invoice records generated in the period are sent exactly as they were generated, in batches of up to 1,000, each with the reference of the requirement, and the last one marked as the end of the answer.
+
+<Steps>
+  <Step title="Add a send workflow">
+    The workflow below sends the invoice records of a supplier. You only need to add it once, as the requirement and the period are sent with each job.
+
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={esNoverifactuSendWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+        <SendRecords />
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Send the supplier to the send workflow">
+    Send the registered supplier's silo entry to the send workflow using the [Create a job](/api-ref/transform/jobs/create-a-job-post) endpoint, with the reference of the requirement in the `reference` arg, up to 18 letters and digits as given by the AEAT, and the period in the `from` and `to` args. Both dates are included, in Spanish peninsular time.
+
+    ```json
+    {
+      "workflow_id": "<send workflow ID>",
+      "silo_entry_id": "<supplier silo entry ID>",
+      "args": {
+        "reference": "<requirement reference>",
+        "from": "2026-01-01",
+        "to": "2026-03-31"
+      }
+    }
+    ```
+
+    The records are sent in the background, keeping to the wait the AEAT asks for between sends, and the job completes once the last batch is sent, with a message such as `2500 invoice records sent, 3 accepted with errors, 0 rejected`. A step with no records in the period is skipped. In sandbox, the records are sent to the AEAT's test environment.
+
+    Sending again with the same reference and period sends only the records not sent yet, and is skipped when there are none.
+  </Step>
+  <Step title="Review the AEAT's responses">
+    The AEAT only rejects a record when a party's tax ID can't be identified, and accepts any other error as an admissible one, shown as accepted with errors. As the records must be sent exactly as they were generated, no action is needed for either.
+
+    Download every batch sent for the requirement, and the AEAT's response to each, with the [Download NO VERI\*FACTU submission](/api-ref/apps/gov-es/noverifactu-submission) endpoint, using the supplier's silo entry ID and the reference of the requirement.
   </Step>
 </Steps>
 
