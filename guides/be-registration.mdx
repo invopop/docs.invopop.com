@@ -1,0 +1,160 @@
+---
+title: "Belgium supplier registration guide"
+sidebarTitle: "Supplier registration"
+description: Approve a Belgian supplier and register it with Peppol.
+---
+
+import BelgiumResources from '/snippets/tables/belgium-resources.mdx';
+import Supplier from '/snippets/parties/be/supplier.mdx';
+import RegisterWorkflow, { beRegisterWorkflow } from '/snippets/workflows/be/register.mdx';
+import UnregisterWorkflow, { beUnregisterWorkflow } from '/snippets/workflows/be/unregister.mdx';
+import FAQ from '/snippets/faqs/be/composers/guide-peppol-supplier.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+Before a Belgian supplier sends or receives invoices through [Peppol](/apps/peppol), Invopop approves it. Invopop checks the company in the Crossroads Bank for Enterprises (KBO/BCE), and the supplier's legal representative completes an onboarding that shows who they are and that they can act for the company. The Belgium app runs the onboarding, and the Peppol app then registers the supplier under its enterprise number.
+
+For issuing invoices, see the companion guide: [Belgium Peppol guide](/guides/be-peppol).
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Company check** | Checked against the KBO test service | Checked against KBO |
+| **Onboarding** | Approved without verifying the ID document | The ID document is verified when the supplier confirms |
+| **Network** | Peppol Test Network | Peppol Production Network |
+
+## Prerequisites
+
+- **The Belgian enterprise number** on the party, as its VAT ID (`BE0123456789`) or as an identity of type `BCE`. Registration adds it as the supplier's Peppol ID (`0208:0123456789`). If the party already has a Peppol inbox, it must use this enterprise number.
+- **The company's details as KBO lists them**: the party's name must be one of the company's names in KBO, and one of its addresses must be in Belgium with the postcode of the registered office. The legal form (SRL, BV, SA…) can be left out of the name.
+- **The legal representative**, with their email and a photo of their ID card or passport. Invopop uses this email to contact the representative about the terms of service.
+- **A proof of ownership**, only when KBO doesn't list the representative: a document that shows that they can act for the company, such as a power of attorney or the publication of their appointment in the Belgian Official Gazette (*Moniteur belge*, *Belgisch Staatsblad*).
+
+## Setup
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Connect the Belgium app">
+    1. Navigate to **Configuration** → **Apps**.
+    2. Find **Belgium** in the app discovery list.
+    3. Click **Connect** to activate.
+  </Step>
+  <Step title="Connect the Peppol app">
+    Follow the [Peppol guide](/guides/peppol) to connect and configure the Peppol app.
+  </Step>
+  <Step title="Configure the supplier registration workflow">
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={beRegisterWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+        <RegisterWorkflow />
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+## Register a supplier
+
+<Steps>
+  <Step title="Upload the supplier">
+    In the left sidebar, go to the **Parties** section and click **Suppliers**. Click **+ New Supplier**, paste the example below and replace it with the company's details as KBO lists them. Click <kbd>Build</kbd> to validate the document, then <kbd>Save</kbd>.
+
+    <Supplier />
+  </Step>
+  <Step title="Run the registration workflow">
+    Click <kbd>Select Workflow</kbd>, choose the **Belgium register supplier** workflow and click <kbd>Run Workflow</kbd>. The workflow checks the company in KBO, and stops with the reason if KBO doesn't confirm it, for example when the name or the postcode is different. The state of the entry changes to <Badge color="yellow">Processing</Badge>.
+
+    The onboarding link appears in the entry's **Meta** tab, under `approval-link`. Send it to the supplier's legal representative.
+
+    <Frame caption="The onboarding link on the party">
+      <img src="/assets/guides/be-registration-onboarding-link.png" width="640" alt="The approval-link row in the Meta tab of the party" />
+    </Frame>
+  </Step>
+  <Step title="Complete the onboarding">
+    The legal representative follows the link and completes the [onboarding wizard](#the-onboarding-wizard).
+  </Step>
+  <Step title="Wait for the approval">
+    When the onboarding is approved, the workflow continues. It checks that the ID document is the representative's, keeps the proof of ownership on the party, stores the approval, registers the supplier on Peppol and sets the state to <Badge color="green">Registered</Badge>. If the approval is rejected, the workflow fails with the reason.
+  </Step>
+</Steps>
+
+<Note>
+  An approval covers the party as it was when it was approved. If the party changes after the approval, the workflow fails. Run it again, and the supplier completes a new onboarding.
+</Note>
+
+### Complete the onboarding via the API
+
+To use your own pages instead of the onboarding link, call the [Belgium app API](/api-ref/apps/gov-be/representative-set) with the workspace's token, in this order: representative, terms of service, ID document, proof of ownership when it's required, and confirm.
+
+## The onboarding wizard
+
+The link opens a short wizard, in English. The first screen lists what the supplier needs.
+
+<Frame caption="The start of the onboarding wizard">
+  <img src="/assets/guides/be-registration-wizard-start.png" width="640" alt="The start screen of the onboarding wizard, listing what the supplier needs" />
+</Frame>
+
+<Steps>
+  <Step title="Company details">
+    The supplier checks the company name and enterprise number, which come from the party, and fills in the legal representative: their given name, surname, email and, optionally, their role. Invopop then looks for the representative among the people KBO lists for the company.
+  </Step>
+  <Step title="Terms of service">
+    The supplier accepts the terms of service on behalf of the company.
+  </Step>
+  <Step title="ID document">
+    The supplier uploads a photo of the front of the legal representative's ID card, or of the photo page of their passport. The back of the ID card is optional. Each image must be a PNG or JPEG, up to 4 MB.
+  </Step>
+  <Step title="Proof of ownership">
+    Only when KBO doesn't list the representative. The supplier uploads a document that shows that the representative can act for the company, as a PDF, PNG or JPEG, up to 4 MB. Invopop reviews it before the registration continues.
+  </Step>
+  <Step title="Confirm">
+    The supplier checks the details and confirms. After this, the details cannot change.
+  </Step>
+  <Step title="Result">
+    When KBO lists the representative, the onboarding is decided at once, and the page shows the result. With a proof of ownership, the page says that the details are being reviewed. Once the company is approved, the registration continues on its own.
+  </Step>
+</Steps>
+
+## Unregister a supplier
+
+The unregistration workflow removes the supplier from Peppol, cancels an onboarding in progress or removes the approval, and deletes the onboarding link.
+
+<Warning>
+  After an unregistration, a new registration starts a new onboarding, also when the party did not change.
+</Warning>
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={beUnregisterWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <UnregisterWorkflow />
+  </Tab>
+</Tabs>
+
+At this point, you're ready to start sending invoices on behalf of the supplier. Head over to the [Belgium Peppol guide](/guides/be-peppol) to continue.
+
+## FAQ
+
+<FAQ />
+
+More available in our [Belgium FAQ](/faq/belgium) section
+
+---
+
+<BelgiumResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Belgium →
+</Card>
