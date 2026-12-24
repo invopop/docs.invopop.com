@@ -324,6 +324,60 @@ paths:
                 properties:
                   message:
                     description: Details of the error.
+  /apps/gov-es/v1/entry/{silo_entry_id}/noverifactu/submissions/{reference}:
+    get:
+      description: Download the NO VERI*FACTU invoice records sent to the AEAT for a requirement of a registered supplier, and the AEAT's responses.
+      parameters:
+      - description: ID of the registered org.Party silo entry the records were sent for.
+        in: path
+        name: silo_entry_id
+        required: true
+        schema:
+          description: ID of the registered org.Party silo entry the records were sent for.
+          example: 5b45453c-cdd0-11ed-afa1-0242ac120002
+          title: ID
+          type: string
+      - description: Reference of the AEAT requirement, as sent in the job args.
+        in: path
+        name: reference
+        required: true
+        schema:
+          description: Reference of the AEAT requirement, as sent in the job args.
+          example: REQ2026001
+          title: Reference
+          type: string
+      responses:
+        "200":
+          description: Archive with the request XML of every batch sent and the AEAT's response XML to each, in the order sent.
+          headers:
+            Content-Disposition:
+              description: Suggested filename for download.
+              schema:
+                example: 'attachment; filename="noverifactu-submission-REQ2026001.tar.gz"'
+                type: string
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Not Found - Nothing sent yet for the requirement.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    description: Details of the error.
+        "500":
+          description: Internal Server Error - Failed to read the submission.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    description: Details of the error.
 components:
   securitySchemes:
     InvopopAuth:
