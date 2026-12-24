@@ -1,7 +1,7 @@
 ---
 title: "Moving parties between Plateformes Agréées"
 sidebarTitle: "Migrations"
-description: Answer another Plateforme Agréée's request to take over a party's Annuaire line, and take over lines from other platforms.
+description: Move a company to Invopop from another Plateforme Agréée, and answer the requests to take over an address registered through Invopop.
 ---
 
 import FranceResources from '/snippets/tables/france-resources.mdx';
@@ -9,49 +9,101 @@ import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 import IncomingMigrationWorkflow, { frPaIncomingMigrationWorkflow } from '/snippets/workflows/fr/pa-incoming-migration.mdx';
 import FAQ from '/snippets/faqs/fr/composers/guide-pa-migrations.mdx';
 
-A company can change Plateforme Agréée (PA) at any time. The new PA sends a `MOBILITY_REQUEST` to the old one, and the old PA answers with a `MOBILITY_RESPONSE`: accepted, accepted on another date, or refused. Invopop handles both sides of this exchange:
+A company can change Plateforme Agréée (PA) at any time. The new PA asks the old one to hand over the company's address in the Annuaire, the French directory. Invopop handles both sides: companies that join, and companies that leave.
 
-- **Incoming:** another PA asks to take over an address registered through Invopop.
-- **Outgoing:** you register an address another PA holds.
+## How a migration works
 
-## Incoming requests
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'actorBkg':'#e8f5ee','actorBorder':'#169958','actorTextColor':'#103830','actorLineColor':'#bcdccb','signalColor':'#0f7a45','signalTextColor':'#103830','noteBkgColor':'#ffffff','noteBorderColor':'#169958','noteTextColor':'#103830','labelBoxBkgColor':'#169958','labelBoxBorderColor':'#0f7a45','labelTextColor':'#ffffff','sequenceNumberColor':'#ffffff'}}}%%
+sequenceDiagram
+    autonumber
+    participant O as Old PA
+    participant N as New PA
+    participant A as Annuaire
+    N->>O: MOBILITY_REQUEST
+    O-->>N: Acknowledgment
+    O->>N: MOBILITY_RESPONSE
+    N->>A: If accepted, registers the address
+```
 
-### Setup
+<Steps>
+  <Step title="Request">
+    The new PA asks the old one for one or more addresses of the company, from a given date.
+  </Step>
+  <Step title="Acknowledgment">
+    The old PA confirms that it received the request, when its answer comes later.
+  </Step>
+  <Step title="Answer">
+    The old PA accepts, accepts on another date, or refuses.
+  </Step>
+  <Step title="Handover">
+    If the old PA accepted, the address moves to the new PA on the agreed date. If it refused, the address stays where it is.
+  </Step>
+</Steps>
 
-Add the [PPF incoming migration workflow](#ppf-incoming-migration-workflow) to your workspace, then select it as the migration workflow in the France app's configuration.
+What you do depends on the direction, which the dashboard and the API call the role:
 
-In the **Apps** view, open the **France** app, click **Configure**, and select the workflow under **Migration Workflow**.
+| The company | Role | Invopop is | What to do |
+|---|---|---|---|
+| Joins Invopop | Outgoing | The new PA | [Move a company to Invopop](#outgoing-takeovers) |
+| Leaves Invopop | Incoming | The old PA | [Answer a request to leave Invopop](#incoming-requests) |
 
-When another PA asks to take over addresses registered through Invopop, Invopop starts one migration job per requested address. Each job runs the configured workflow on the silo entry that registered the address.
+## Move a company to Invopop {#outgoing-takeovers}
 
-Invopop only accepts a request when it comes from the requesting platform's registered contact address. Anything else is refused and no job starts.
+The migration starts when you register an address that another PA holds. You don't need to set anything on the party: Invopop reads the current PA from the Annuaire.
 
-### Takeover form
+Invopop only sends requests from live workspaces. A party registered for [sending only](/guides/fr-pa-registration#sending-only) never starts a migration.
 
-The **Respond to incoming migration** step publishes a `link_url` under the `migration-link` key in the silo entry meta. Each silo entry has one link, which always opens the latest request for its address.
+### Check before you register
 
-The form shows the requesting platform and the address, and lets the user:
+To know whether another PA holds the address, [look up the company's SIREN](/api-ref/apps/gov-fr/lookup-siren) in a live workspace. Find the result whose `Identifier` is the address. If the response has a `next_offset`, read the next pages too.
 
-- **Accept** the takeover, on the requested date or on another effective date picked from a calendar.
-- **Refuse** the takeover.
-
-To answer from your own system instead of the form, call [Answer a migration request](/api-ref/apps/gov-fr/migration-answer) with the silo entry ID. The same rules apply.
-
-### Answer deadline
-
-The company has **5 business days** from the request's arrival to answer. This deadline only applies to workspaces with a migration workflow configured (see [Setup](#setup)). The form shows the deadline. If the address is still unanswered after that, **Wait for migration response** accepts it automatically.
-
-### Response
-
-**Complete incoming migration** sends the `MOBILITY_RESPONSE` for the address to the new PA:
-
-| Answer | Response status |
+| Result for the address | Migration needed? |
 |---|---|
-| Accepted on the requested date | `ACCP` |
-| Accepted on another date | `ACWC`, with the agreed effective date |
-| Refused | `RJCT`, with motif `REFUS_CLIENT` |
+| No result | Probably not. The lookup found no platform holding the address today, but the registration checks again. |
+| `PlatformID` is `0101` | No. Invopop already holds the address. |
+| `PlatformID` is `9998` and `EndDate` is empty | No. This is the PPF's default line. |
+| Anything else | Yes. The `PlatformID` is the platform that holds the address. |
 
-## PPF incoming migration workflow
+The registration checks the Annuaire again when it runs. If it finds another PA on the address, it sends the request, whatever the lookup returned.
+
+### Get the company's agreement {#company-agreement}
+
+<Warning>
+  No step asks the company to confirm the migration, in the registration wizard or in the [entry API](/guides/fr-pa-registration#entry-api). Get its agreement before you run the registration workflow. The API doesn't ask you for proof.
+</Warning>
+
+### Run the registration
+
+Run the [PPF register supplier](/guides/fr-pa-registration#ppf-register-supplier-workflow) workflow for the address. The **Register party in Directory** step (`gov-fr.directory.register`) sends the `MOBILITY_REQUEST` to the other PA, with the mandate's number and signature date. It then waits for the answer:
+
+| Answer from the other PA | What the step does |
+|---|---|
+| Accepted, on the requested date or another one | Registers the address from the agreed date, and stays queued until that date. |
+| Accepted in principle | Stays queued until the final answer. |
+| Refused, or on hold because of a dispute | Fails with the reason. |
+| An answer that Invopop can't process | Fails with the reason. |
+| No answer | Stays queued. |
+
+If the step fails, running the workflow again doesn't send that PA a new request. Contact Invopop support.
+
+## Answer a request to leave Invopop {#incoming-requests}
+
+Another PA asks to take over an address registered through Invopop, and the company decides. Invopop only handles a request that comes from the requesting platform's registered contact address. For any other sender, no job starts.
+
+### Set up the workflow {#setup}
+
+<Warning>
+  Without a migration workflow, Invopop records the request but doesn't answer it. The company gets no form, and nothing is accepted automatically at the deadline. If a request already arrived, see the [FAQ](#faq).
+</Warning>
+
+1. Add the [PPF incoming migration](#ppf-incoming-migration-workflow) workflow to your workspace.
+2. In the **Apps** view, open the **France** app and click **Configure**.
+3. Select the workflow under **Migration Workflow**.
+
+Invopop then starts one job per requested address. Each job runs the workflow on the silo entry that registered the address.
+
+#### PPF incoming migration workflow
 
 <Card iconType="duotone" title="PPF incoming migration" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-pa-incoming-migration" horizontal>
   Add to my workspace →
@@ -66,51 +118,56 @@ The company has **5 business days** from the request's arrival to answer. This d
   </Tab>
 </Tabs>
 
-## Outgoing takeovers
+### Give the company's answer {#takeover-form}
 
-When you register an address another PA holds, Invopop starts a takeover. You don't need to set anything on the party: Invopop reads the current PA from the Annuaire. To know in advance, see [Check before you register](#check-before-you-register).
+The company can accept on the requested date, accept on another date, or refuse. There are two ways to answer, with the same rules:
 
-<Warning>
-  No step asks the company to confirm the takeover, in the registration wizard or in the [entry API](/guides/fr-pa-registration#entry-api). Get its agreement before you run the registration workflow. The API doesn't ask you for proof.
-</Warning>
+- **With the form:** the **Respond to incoming migration** step publishes a link to it. The link is the `link_url` under the `migration-link` key in the silo entry meta. Each silo entry has one link, which always opens the latest request for its address.
+- **From your own system:** call [Answer a migration request](/api-ref/apps/gov-fr/migration-answer) with the silo entry ID.
 
-When you run the [PPF register supplier](/guides/fr-pa-registration#ppf-register-supplier-workflow) workflow for that address, **Register party in Directory** (`gov-fr.directory.register`) sends a `MOBILITY_REQUEST` to that PA, with the mandate's number and signature date, and waits for its answer. Once the takeover is accepted, Invopop registers the line with the agreed effective date, and the step stays queued until that date.
+### Answer deadline
 
-If the other PA refuses, or its answer can't be processed, the step fails with the reason. Running the workflow again doesn't send that PA a new request, so contact Invopop support.
+The company has **5 business days** from the request's arrival to answer. The form shows the deadline. If the address is still unanswered after that, **Wait for migration response** accepts it automatically.
 
-If the other PA doesn't answer, the request stays `pending` in [List a silo entry's migrations](/api-ref/apps/gov-fr/migrations-entry).
+### What happens after the answer {#response}
 
-### Check before you register
+**Complete incoming migration** sends the answer to the new PA, in a `MOBILITY_RESPONSE`. The rest depends on the answer:
 
-To know whether an address needs a takeover, [look up the company's SIREN](/api-ref/apps/gov-fr/lookup-siren) and find the result whose `Identifier` is the address. If the response has a `next_offset`, read the next pages too.
-
-| Result for the address | Takeover needed? |
+| Answer | What the workflow does |
 |---|---|
-| No result | Probably not. The lookup found no platform holding the address today, but the registration checks again. |
-| `PlatformID` is `0101` | No. Invopop already holds the address. |
-| `PlatformID` is `9998` and `EndDate` is empty | No. This is the PPF's default line. |
-| Anything else | Yes. The `PlatformID` is the platform that holds the address. |
+| Accepted | Hands the party's Peppol migration key to the new PA and waits for the Peppol migration to finish. It then disables the party in the Annuaire and sets its state to `void`. |
+| Refused | Sets the party's state back to `registered`. The address stays with Invopop. |
 
-The registration checks the Annuaire again when it runs. If it finds another PA on the address, it sends the request, whatever the lookup returned.
+### Test it in sandbox {#testing-incoming-migrations-in-sandbox}
 
-The lookup and the takeovers only work in live workspaces. A party registered for [sending only](/guides/fr-pa-registration#sending-only) never triggers a takeover.
+In a sandbox workspace, you can send yourself a request to test the form, the API and your workflow. Live workspaces don't have this option.
+
+<Steps>
+  <Step title="Remove the Peppol steps from the workflow" id="remove-the-peppol-migration-steps">
+    [Set up the workflow](#setup) first. Then remove three of its steps, and keep the others:
+
+    - **Start Peppol migration** hands the party's Peppol migration key to the new PA, which is made up here.
+    - **Wait for Peppol migration** waits for a move that never happens, so the job would never finish.
+    - **Unregister supplier from Peppol** acts on the party's real Peppol registration.
+  </Step>
+  <Step title="Simulate the request">
+    In the France dashboard's **Parties** tab, click the party to open its side panel. On an active endpoint, open the **⋯** menu next to the copy button and choose **Simulate incoming migration**. Disabled endpoints don't show the menu.
+  </Step>
+  <Step title="Check that it arrived">
+    The request appears in the **Migrations** tab as **Received**, and in the [API](/api-ref/apps/gov-fr/migrations-entry) as an `incoming` item with `status` `pending`. Your workflow starts on the silo entry.
+  </Step>
+  <Step title="Answer it">
+    Use the form or the API, as for a [real request](#takeover-form). Invopop never sends an email to any platform for a simulated request.
+  </Step>
+</Steps>
 
 ## Reading migrations
 
-You can read takeover requests in the France dashboard or through the API. The dashboard has one row per request. The API returns one item per address.
-
-The Role tells you which side of the exchange Invopop is on:
-
-| Role | Meaning |
-|---|---|
-| Outgoing | Invopop is the new PA, taking over an address from another platform. |
-| Incoming | Another platform asked to take over one of your addresses. Invopop is the old PA. |
+You can read migrations in the France dashboard or through the API. The dashboard has one row per request. The API returns one item per address.
 
 <Tabs>
   <Tab title="Dashboard">
-    The France dashboard's **Migrations** tab lists every takeover request involving your workspace's addresses, newest first. In the Console, open the **Apps** view, select the **France** app, and switch to the **Migrations** tab. A workspace with no takeovers shows **No migrations yet**.
-
-    Each row shows the New PA and Old PA, the Status, the SIREN, the Role, the company's Denomination, the Request number, the number of Endpoints (addresses) it covers, the New PA and Old PA matricules, and, for failed takeovers, the Failure reason.
+    In the Console, open the **Apps** view, select the **France** app, and switch to the **Migrations** tab. It lists every request involving your workspace's addresses, newest first.
 
     <div className="[&_td]:!whitespace-normal">
 
@@ -118,76 +175,41 @@ The Role tells you which side of the exchange Invopop is on:
     |---|---|---|
     | <Badge color="gray">Created</Badge> | Outgoing | The request is built but not sent yet. |
     | <Badge color="blue">Sent</Badge> | Outgoing | The request was emailed to the old PA. |
-    | <Badge color="blue">Acknowledged</Badge> | Outgoing | The old PA acknowledged the request. |
-    | <Badge color="purple">Responded</Badge> | Outgoing, Incoming | Outgoing: the old PA agreed; the Peppol migration code is still to follow. Incoming: your answer has been sent to the new PA, but not every address has a final answer yet. |
-    | <Badge color="blue">Received</Badge> | Incoming | The request is waiting for answers. |
-    | <Badge color="green">Completed</Badge> | Outgoing, Incoming | The migration has been completed, either accepted or rejected. |
-    | <Badge color="red">Failed</Badge> | Outgoing | The takeover failed, failure reason is logged in the launcher. |
-    | <Badge color="gray">Cancelled</Badge> | Outgoing | The takeover is no longer needed, for example because the old PA released the address or it moved to another platform. |
+    | <Badge color="blue">Acknowledged</Badge> | Outgoing | The old PA confirmed that it received the request. |
+    | <Badge color="purple">Responded</Badge> | Outgoing | The old PA accepted in principle. Its final answer and the Peppol migration code are still to follow. |
+    | <Badge color="blue">Received</Badge> | Incoming | At least one address is waiting for an answer. |
+    | <Badge color="green">Completed</Badge> | Outgoing, Incoming | Outgoing: the old PA accepted. Incoming: every address has a final answer, accepted or refused. |
+    | <Badge color="red">Failed</Badge> | Outgoing | The old PA refused, put the request on hold, or sent an answer that Invopop can't process. Or the request email couldn't be sent. |
+    | <Badge color="gray">Cancelled</Badge> | Outgoing | The request is no longer needed. The old PA released the address, so Invopop registers it normally. Or the address moved to another platform, so Invopop sends that one a new request. |
 
     </div>
 
-    An outgoing takeover moves from **Created** to **Sent**, **Acknowledged**, **Responded** and **Completed**, or ends as **Failed** or **Cancelled**. An incoming request moves from **Received** to **Responded** once your answer is sent, and to **Completed** once every address has a final answer.
+    The **Failure reason** column explains a failed or cancelled request. If the reason is unclear, contact Invopop support.
 
-    The Failure reason explains why an outgoing takeover failed: for example, the old PA rejected it or put it on hold because of a dispute, accepted it without a migration code, sent a reply that couldn't be read, or the request email couldn't be sent. For a cancelled takeover, it explains why the request was no longer needed: the old PA released the address before answering, so Invopop registers it normally, or the address moved to another platform, so Invopop sends a new request to its current holder. If the reason is unclear, contact Invopop support.
-
-    <Note>
-    Clicking a row opens a read-only side panel titled **SIREN** followed by the party's SIREN, with one **Details** block per address: its Endpoint, the Silo entry ID, the [Decision](#decision-codes), and the Reason and Effective Date when they are set.
-    </Note>
+    Click a row to see each address of the request, with its silo entry ID, its [decision](#decision-codes), and the reason and effective date when they are set.
   </Tab>
   <Tab title="API" id="reading-migrations-through-the-api">
-    The France app's API is authenticated with the enrollment token, like the other `/apps/gov-fr` endpoints:
+    These endpoints use the enrollment token, like the other `/apps/gov-fr` endpoints:
 
-    - [List migrations](/api-ref/apps/gov-fr/migrations-list) (`GET /apps/gov-fr/v1/migrations`) returns one item per address in every migration of the workspace, newest first, in both roles.
-    - [List a silo entry's migrations](/api-ref/apps/gov-fr/migrations-entry) (`GET /apps/gov-fr/v1/migrations/{silo_entry_id}`) returns the items for the address registered by one silo entry. Use it to find out whether an address has a request waiting for an answer.
-    - [Answer a migration request](/api-ref/apps/gov-fr/migration-answer) (`POST /apps/gov-fr/v1/migrations/{silo_entry_id}`) accepts or refuses the request, like the takeover form.
+    - [List migrations](/api-ref/apps/gov-fr/migrations-list) returns every migration of the workspace.
+    - [List a silo entry's migrations](/api-ref/apps/gov-fr/migrations-entry) returns the migrations of one address. Use it to find out whether a request is waiting for an answer.
+    - [Answer a migration request](/api-ref/apps/gov-fr/migration-answer) accepts or refuses an incoming request.
 
-    Both lists page with `offset` and `limit` (default `25`, maximum `200`), counted in items, and return a `next_offset` while more results remain. Each item is one address of one request, with:
-
-    - `identifier`: the directory address (endpoint) the item refers to, as it appears in the PPF Annuaire.
-    - `status`: `pending` until the address has a final answer, then `accepted` or `rejected`. An outgoing request that fails without an agreement is `failed`, and one that is no longer needed, because the old PA released the address or it moved to another platform, is `cancelled`, even if the old PA had already answered.
-    - `effective_date`: the agreed date once the address is answered, otherwise the requested one.
-    - `decisions`: the answers given so far, with their [response code](#decision-codes) (`ACCP`, `ACWC`, `RJCT`, ...) and Peppol migration code. On an incoming item they are your answers; on an outgoing one, the old PA's.
+    Each item has a `status`: `pending`, `accepted`, `rejected`, `failed` or `cancelled`. When the old PA refuses an outgoing request, the item is `rejected` in the API and the request is **Failed** in the dashboard.
   </Tab>
 </Tabs>
 
 ### Decision codes
 
-The Decision is your answer on an incoming request, or the old PA's answer on an outgoing one. In the dashboard, it stays blank until the address is answered.
+The decision is the old PA's answer for one address. On an incoming request, it is yours. In the dashboard, it stays blank until the address is answered.
 
 | Decision | Meaning |
 |---|---|
 | `ACCP` | Accepted on the requested date. |
 | `ACWC` | Accepted on another effective date. |
-| `ACSP` | Accepted in principle; the final answer and Peppol migration code will follow. |
-| `RJCT` | Rejected. |
-| `PDNG` | On hold because of a dispute (outgoing only). |
-
-## Testing incoming migrations in sandbox
-
-<Note>
-  Simulating an incoming migration is only available in sandbox workspaces. The option isn't shown in live workspaces, and the request is refused there.
-</Note>
-
-In a sandbox workspace you can trigger an incoming request yourself, to test the takeover form, the answer endpoint and your migration workflow end to end.
-
-1. Configure the migration workflow first (see [Setup](#setup)), so the simulated request has a workflow to run, without the Peppol migration steps ([see below](#remove-the-peppol-migration-steps)).
-2. In the France dashboard's **Parties** tab, click the party to open its side panel.
-3. On an active endpoint, open the **⋯** menu next to the copy button and choose **Simulate incoming migration**. A toast confirms "Simulated incoming migration for `<endpoint>`". Disabled endpoints don't show the menu.
-4. The request appears in the **Migrations** tab and in `GET /apps/gov-fr/v1/migrations/{silo_entry_id}` as an `incoming` item with `status` `pending`, and your migration workflow starts on the silo entry.
-5. Answer it with the takeover form or `POST /apps/gov-fr/v1/migrations/{silo_entry_id}`, as described in [Incoming requests](#incoming-requests).
-
-### Remove the Peppol migration steps
-
-Before simulating, remove the **Start Peppol migration**, **Wait for Peppol migration** and **Unregister supplier from Peppol** actions from the migration workflow you test with.
-
-<Warning>
-  **Start Peppol migration** (`peppol.migrate`) hands the party's Peppol migration key to the new PA, which here is made up. **Wait for Peppol migration** stays queued until the Peppol network routes the participant to another provider's Access Point, which never happens for a simulated request, so the job would never finish. **Unregister supplier from Peppol** (`peppol.unregister`) acts on the party's real Peppol registration, so don't run it for a simulated request either.
-</Warning>
-
-The rest of the workflow (**Wait for migration response**, **Complete incoming migration**) stays as it is.
-
-The request comes from a made-up platform and is handled like a real one. No email is ever sent to any platform for a simulated request.
+| `ACSP` | Accepted in principle. The final answer and the Peppol migration code will follow. |
+| `RJCT` | Refused. When the company refuses an incoming request, the reason is `REFUS_CLIENT`. |
+| `PDNG` | On hold because of a dispute. Outgoing requests only. |
 
 ## FAQ
 
