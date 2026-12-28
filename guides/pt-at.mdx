@@ -165,15 +165,11 @@ All of the following steps must be carried out from the [Invopop Console](https:
   </Step>
 </Steps>
 
-## Running
-
-In this section, we'll provide details on how to issue AT invoices and other documents on behalf of a registered supplier, cancel them, and report them to the AT.
+## Send a document
 
 <Info>
   The recommended approach for running jobs is to perform two steps: first upload the document to the [silo](/api-ref/silo/entries/create-an-entry-put), then [create a job](/api-ref/transform/jobs/create-a-job-put).
 </Info>
-
-### Send a document
 
 The following examples show partial [GOBL](https://docs.gobl.org) documents you can copy and paste directly into the [Invopop Console](https://console.invopop.com) or store via the API as silo entries. After uploading, you must run the corresponding processing workflow (invoice, delivery, or payment) created during setup.
 
@@ -187,7 +183,7 @@ The following examples show partial [GOBL](https://docs.gobl.org) documents you 
 
 <DocumentAccordion />
 
-### Deduct advance payments
+## Deduct advance payments
 
 When a customer pays a deposit (_adiantamento_) before the goods or services are delivered, issue an invoice for the deposit on its own (type FT, FS or FR). When you later issue the final invoice for the full goods or services, deduct each deposit from it:
 
@@ -241,15 +237,91 @@ The following partial example deducts two 50% deposits, one per room, from a fin
 
 With a single deposit invoice in `preceding`, you can omit `pt-saft-reference`, and it is filled in automatically. With several, set it on every deduction.
 
-### Cancel a document
+## Cancel a document
 
 If you need to cancel a document that has already been issued and reported to the AT, you can use the cancel workflows created during setup. The cancellation process follows the same pattern as sending a document: create a job for the silo entry you want to cancel using the cancel workflow appropriate for the document type.
 
-### Recovering documents issued offline
+Cancelling is how you correct an invoice with a formal error or one for an operation that never took place. To change the taxable amount or the VAT of a real operation, issue a credit or debit note instead, as described below.
+
+## Credit and debit notes
+
+The AT's [Ofício-Circulado n.º 25120/2026](https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/instrucoes_administrativas/Documents/Ofcio-circulado-25120-2026.pdf) of 28 July 2026 sets out how invoices are corrected and how VAT is regularised, replacing Ofício-Circulado n.º 33129/1993.
+
+A credit or debit note (_documento retificativo_) must be issued whenever the taxable amount or the VAT of an operation changes, including because of an error. It must reference the invoice it corrects and state what changes. A credit note must be limited strictly to the elements that need correcting, and can't be used to annul an invoice.
+
+### When to use each document
+
+| Situation | What to issue |
+|---|---|
+| Formal error that doesn't change the taxable amount or the VAT: the NIF, address or other identification of the parties, or the description of the goods or services | [Cancel](#cancel-a-document) the invoice and issue a corrected one, stating the date the goods were made available or the services were completed |
+| The operation never took place | [Cancel](#cancel-a-document) the invoice |
+| A real operation is annulled or reduced: goods returned, discounts, or a contract invalidated, terminated or reduced | Credit note |
+| Invoicing error (e.g. data entry) that charged too much VAT | Credit note |
+| Invoicing error that charged too little VAT | Debit note |
+| Legal error that charged VAT that wasn't due (exempt operation or reverse charge) or applied a rate that was too high | Credit note for the VAT amount to correct |
+| Legal error that charged no VAT when it was due or applied a rate that was too low | Debit note for the missing VAT amount |
+
+The supplier can only recover VAT through a credit note once it has proof that the customer acknowledged the correction or was refunded, for example an electronic signature, an email reply confirming receipt, a customer portal access log, or the record of the refund.
+
+### From 1 January 2027
+
+When only the VAT has to be corrected, the credit or debit note must carry the VAT amount alone. Because some invoicing software needed adapting, the circular allows, as an exception until 31 December 2026, a credit note that annuls the whole operation followed by a new invoice. The new invoice must reference the invoice it corrects and the date the goods were made available or the services were completed.
+
+From 1 January 2027 this tolerance ends. If a supplier still cancels the whole operation with a credit note and issues a new invoice, both the supplier and the customer must submit substitute VAT returns for the period of the original operation.
+
+### Issue a VAT-only credit note
+
+To issue a credit or debit note for the VAT amount only, set the [`pt-saft-tax-payable`](https://docs.gobl.org/addons/pt-saft-v1) extension on the VAT tax of each line:
+
+1. Set `type` to `credit-note` (or `debit-note`) and add the corrected invoice to `preceding`.
+2. Set the item `price` to `0.00` and the `quantity` above 0.
+3. Use the VAT rate of the line (e.g. `general`), and set `pt-saft-tax-payable` to the VAT amount to correct.
+
+Every line of the document must be VAT-only, so the document's net total is 0. The following partial example corrects 17.00 of VAT charged on invoice `FT SERIES-A/1`:
+
+```json
+{
+  "$schema": "https://gobl.org/draft-0/bill/invoice",
+  "$regime": "PT",
+  "$addons": ["pt-saft-v1"],
+  "type": "credit-note",
+  "series": "NC SERIES-A",
+  "preceding": [
+    {
+      "series": "FT SERIES-A",
+      "code": "1",
+      "issue_date": "2027-01-05",
+      "reason": "VAT charged in excess"
+    }
+  ],
+  "lines": [
+    {
+      "i": 1,
+      "quantity": "1",
+      "item": { "name": "Development services", "price": "0.00" },
+      "taxes": [
+        {
+          "cat": "VAT",
+          "rate": "general",
+          "ext": { "pt-saft-tax-payable": "17.00" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+The VAT amount is reported to the AT, in the SAF-T PT file, the real-time webservice and the QR code. Each line's `TaxBase` is calculated as the amount divided by the VAT percent and the quantity (17.00 / (23% × 1) = 73.91), while the document has a `NetTotal` of 0 and a `TaxPayable` and `GrossTotal` equal to the VAT amount.
+
+<Note>
+  The GOBL document's own totals show 0 VAT for these lines. Only the documents sent to the AT carry the VAT amount from the extension.
+</Note>
+
+## Recovering documents issued offline
 
 If you lose the connection to Invopop and cannot issue documents through your regular workflow, Portuguese law defines exactly what to do. [Despacho n.º 8632/2014](https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/diplomas_legislativos/Documents/Despacho_n%C2%BA_8632_2014_03_07.pdf), section 2.4, regulates the issuance of documents during a period of software unavailability (_inoperacionalidade do programa_) and their later integration into the certified invoicing system.
 
-#### While offline: issue on paper
+### While offline: issue on paper
 
 During the outage, documents must be issued manually on pre-printed paper forms acquired from an AT-authorized typography (_tipografia autorizada_). These paper documents:
 
@@ -259,7 +331,7 @@ During the outage, documents must be issued manually on pre-printed paper forms 
 
 We recommend keeping a pad of these forms on hand as your offline contingency.
 
-#### Once back online: recover the documents
+### Once back online: recover the documents
 
 Immediately after the connection is restored, each paper document must be re-entered ("recovered") through Invopop so it becomes part of the certified record and gets reported to the AT:
 
@@ -302,7 +374,7 @@ Keep in mind:
   Recovery series also cover a second scenario regulated by section 2.5 of the same despacho: re-entering documents lost to a system failure from their printed duplicates. In that case, the `pt-saft-source-ref` extension uses the letter `D` instead of `M` (e.g., `FTD FT SERIES/123`), and the original series is automatically decommissioned once the first document is recovered, as the law requires it to be closed.
 </Note>
 
-### Reporting documents to the AT
+## Reporting documents to the AT
 
 The AT Portugal app supports two methods for reporting documents to the _Autoridade Tributária e Aduaneira_:
 
@@ -311,7 +383,7 @@ The AT Portugal app supports two methods for reporting documents to the _Autorid
 
 The workflow templates provided in this guide enable both reporting mechanisms.
 
-#### Real-time reporting
+### Real-time reporting
 
 The **Send document to AT** step uses the AT's webservice to submit each document to the tax authority immediately after it is recorded.
 
@@ -323,7 +395,7 @@ This step is optional. If you prefer to report documents only via SAF-T PT repor
   The **Send document to AT** step requires the supplier to have the appropriate AT user permissions (`WFA` for invoices, `WDT` for transport documents) as described in the [supplier registration guide](/guides/pt-at-supplier#register-a-supplier).
 </Info>
 
-#### SAF-T PT reporting
+### SAF-T PT reporting
 
 SAF-T PT reports allow you to submit documents to the AT in batch format. The **Record document for SAF-T** step takes care of recording the documents for this purpose.
 
