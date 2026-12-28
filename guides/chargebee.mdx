@@ -125,7 +125,7 @@ This guide assumes that you already have a Chargebee site configured and using P
       />
     </Frame>
     <Tip>
-      Currently, Invopop listens to the "Invoice Generated" and the "Credit Note Created" events, plus "Payment Succeeded" and "Payment Refunded" when **Import payments** is enabled. We recommend that you configure your webhook to send "All events" to ensure that the integration will work in the future if we need to listen to other events.
+      Currently, Invopop listens to the "Invoice Generated" and the "Credit Note Created" events, plus "Payment Succeeded", "Payment Refunded" and "Transaction Updated" when **Import payments** is enabled. We recommend that you configure your webhook to send "All events" to ensure that the integration will work in the future if we need to listen to other events.
     </Tip>
   </Step>
 </Steps>
@@ -174,13 +174,14 @@ Depending on where your customers are located, you'll need a different workflow 
 Some countries require you to report when an invoice is paid, not just when it is issued. To support this, the app can import Chargebee payments and refunds as [GOBL payments](https://docs.gobl.org/draft-0/bill/payment). This is off by default and needs two switches:
 
 1. Enable **Import payments** in the app's configuration, and optionally choose a **Payment workflow**.
-2. Enable the "Payment Succeeded" and "Payment Refunded" events on your Chargebee webhook (already the case if it sends "All events").
+2. Enable the "Payment Succeeded", "Payment Refunded" and "Transaction Updated" events on your Chargebee webhook (already the case if it sends "All events").
 
 Payments are processed by the **Payment workflow** or, if you leave it empty, by the invoice workflow, including any assigned with the `cf_invopop_workflow` custom field. Whichever workflow processes payments must accept them: one whose schema is `bill/invoice` stops payments with a `schema-mismatch` error.
 
 How Chargebee payments become GOBL payments:
 
 - **One payment per document.** A Chargebee transaction that settles several invoices is imported as one payment for each invoice, each with the amount applied to it.
+- **Offline payments.** Payments such as bank transfers are imported once they're applied to an invoice, even if they were recorded on the customer first.
 - **Refunds** settle the credit note they were issued against, and are imported as a payment with the line marked as a refund.
 - **Link to the invoice.** The payment references the invoice it pays by UUID, series and number, and links to it in the Console, even if the payment is imported before the invoice. If you use **Ignore Chargebee's invoice codes** and the payment arrives before Invopop has numbered the invoice, the payment can't reference its number and the import fails; retry the job once the invoice has been processed.
 - **VAT split.** Chargebee doesn't split payments by tax rate, so the app splits each payment across the invoice's VAT rates in proportion to their weight in its total. Partial payments are split the same way.
