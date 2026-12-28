@@ -58,7 +58,7 @@ The address you register decides which invoices Invopop receives for the company
 - **Statuses come back to the sending address.** Lifecycle statuses on invoices you send from an address are delivered to that address, so a dedicated address still receives the statuses for the invoices you issue.
 - **Companies with several establishments** need only one registration per SIREN: the representative accepts the general terms once, and Invopop generates the mandate automatically. Put each establishment's SIRET on its invoices, in the supplier's identities; it's independent of the directory address. Register one suffix per establishment only if you need statuses delivered to separate addresses: each address is a separate party entry and registration, and gets its own mandate without the representative accepting the terms again.
 - **Pick a suffix with a clear meaning.** The DGFiP recommends suffixes that make their purpose obvious and that don't look like a SIRET. A 14-digit suffix that starts with the SIREN is read as a SIRET.
-- **If another PA already holds the address**, registration fails; see [Outgoing takeovers](/guides/fr-pa-migrations#outgoing-takeovers).
+- **If another PA already holds the address**, Invopop asks that PA to hand it over, and the registration waits for its answer. This only happens in live workspaces. See [Move a company to Invopop](/guides/fr-pa-migrations#outgoing-takeovers).
 
 ## PPF register supplier workflow
 
@@ -78,7 +78,7 @@ The address you register decides which invoices Invopop receives for the company
 
 The `gov-fr.agreement.sign` step opens the party's onboarding and publishes a `link_url` under the `approval-link` key in the silo entry meta. The party representative accepts Invopop's general terms and verifies their identity; no mandate is signed at this stage. Each silo entry registers one Annuaire address, so the step fails on a silo entry that already has an active registration; use a new silo entry for each additional address. The representative can complete onboarding through the registration wizard, or platforms that want full control can use the [entry API](#entry-api) directly.
 
-The *mandat de facturation* (billing mandate) is issued when the party is registered in the Annuaire: Invopop generates it and signs it on the representative's behalf, unless the customer uploaded their own pre-signed mandate.
+The *mandat de facturation* (billing mandate) is issued when the party is registered in the Annuaire: Invopop generates it and signs it on the representative's behalf.
 
 ### Registration wizard
 
@@ -119,11 +119,13 @@ The wizard walks the representative through each step:
 
 ### Entry API
 
-For platforms that want to drive onboarding programmatically, use the entry API (all endpoints under `/apps/gov-fr/v1/entry/{silo_entry_id}/`). Identity verification is required in every case.
+For platforms that want to drive onboarding programmatically, use the entry API (all endpoints under `/apps/gov-fr/v1/entry/{silo_entry_id}/`). The identity document is required, unless Invopop has marked your workspace as trusted. In that case, skip `POST /identity`: it fails with `400`.
+
+If another PA holds the address, registering it starts a migration. The entry API doesn't ask the company to confirm it, so get its agreement first. See [Move a company to Invopop](/guides/fr-pa-migrations#outgoing-takeovers).
 
 <Steps>
   <Step title="Read the general terms">
-    `GET /terms` returns Invopop's general terms as Markdown, for you to show the representative.
+    [`GET /terms`](/api-ref/apps/gov-fr/terms) returns Invopop's general terms as Markdown, for you to show the representative.
   </Step>
   <Step title="Accept the general terms">
     `POST /sign` records the representative's acceptance and returns `204`. The body is optional, and calling it again once accepted has no effect.
@@ -137,12 +139,12 @@ For platforms that want to drive onboarding programmatically, use the entry API 
 </Steps>
 
 <Note>
-  If the customer already has a mandate signed outside Invopop, upload it with `POST /agreement` (PDF, ≤ 4 MB) instead of calling `POST /sign`. The upload also accepts the general terms, and the uploaded PDF is used as the party's mandate instead of the one Invopop generates at registration. `GET /agreement` returns the party's mandate once it has been uploaded or issued at registration; until then it returns the pre-filled mandate to sign, and fails with `400` if any required representative field is missing.
+  `POST /agreement` is kept for existing integrations that upload a mandate signed outside Invopop (PDF, ≤ 4 MB). The upload accepts the general terms, like `POST /sign`. It doesn't serve as the mandate: at registration, Invopop generates and signs its own, which replaces the uploaded PDF on the silo entry. In a new integration, call `POST /sign`. `GET /agreement` returns the party's mandate once it has been uploaded or issued at registration; until then it returns the pre-filled mandate to sign, and fails with `400` if any required representative field is missing.
 </Note>
 
 ## Registering without e-reporting
 
-Obligations under the French mandate kick in separately: from 1 September 2026 every business must be registered in the Annuaire to *receive* e-invoices, but SMEs and micro-businesses are not required to issue e-invoices or e-report until 1 September 2027 (see the [timeline](/guides/fr-pa#timeline)). If you onboard many smaller suppliers, most of them initially need only an Annuaire line and a Peppol inbox — not a reporting registration.
+Obligations under the French mandate kick in separately: since 1 September 2026 every business must be registered in the Annuaire to *receive* e-invoices, but SMEs and micro-businesses are not required to issue e-invoices or e-report until 1 September 2027 (see the [timeline](/guides/fr-pa#timeline)). If you onboard many smaller suppliers, most of them initially need only an Annuaire line and a Peppol inbox — not a reporting registration.
 
 The default template registers the party for everything, including reporting. To register parties for receiving only, create a modified copy of the template:
 
@@ -192,6 +194,25 @@ To register parties that only send, add the [PPF register supplier](#ppf-registe
     <UnregisterWorkflow />
   </Tab>
 </Tabs>
+
+The workflow removes the party from Peppol, ends its Annuaire lines, disables e-reporting, and then removes the PA agreement with the **Remove PPF agreement** step (`gov-fr.agreement.remove`). That step:
+
+- Revokes the party's approved mandate and onboarding approvals.
+- Removes the countersignature from the party's silo entries.
+- Sets the party back to <Badge color="yellow">Pending</Badge>.
+
+When **Generate this window's report** is ticked in the **Disable party for reporting** step, Invopop generates a final Flux 10 report for each open reporting window before disabling e-reporting. It does not send them: submit them through the party's new PA. See [Disabling reporting](/guides/fr-pa-reporting#disabling-reporting).
+
+When the same SIREN is registered again, the [PPF register supplier](#ppf-register-supplier-workflow) workflow onboards it from scratch: the representative accepts the general terms again and a new mandate is signed. Invoices, statuses and e-reporting history already sent for the SIREN are kept.
+
+**Remove PPF agreement** only runs when both of these are true. If one is not, the job fails and the silo entry is set to `error`:
+
+| Condition | How to meet it |
+|---|---|
+| No Annuaire line of the SIREN is active | **Disable party in Directory** only ends the lines of the silo entry the workflow runs on. If the SIREN was registered from more than one silo entry, unregister each of them. The step fails until the last line has ended; run the job again after that. |
+| E-reporting is disabled | **Disable party for reporting** only acts on the silo entry the party was first registered with, shown in the **Silo entry** column of the [Parties tab](#reading-parties-registrations). Run the workflow on that entry. |
+
+If the party is already <Badge color="yellow">Pending</Badge>, the step is skipped, so running the workflow again is safe.
 
 ## Reading parties registrations
 

@@ -4,11 +4,21 @@ description: "Finalise the onboarding approval and advance the registration work
 openapi: "POST /apps/gov-fr/v1/entry/{silo_entry_id}/confirm"
 ---
 
-Finalises the approval and pokes the queued `agreement.wait.approval` task so the onboarding workflow continues. Returns the approval flow status.
+Finalises the approval and pokes the queued `agreement.wait.approval` task so the onboarding workflow continues. Returns the approval's `status`.
 
-Identity verification (`POST /identity`) is required on both paths. In addition:
+Before you call it:
 
-- **In-app signing**: `POST /sign` must have been called.
-- **Pre-signed PDF**: `POST /agreement` must have been called.
+- **General terms**: accept them with [`POST /sign`](/api-ref/apps/gov-fr/sign), or upload a signed mandate with [`POST /agreement`](/api-ref/apps/gov-fr/agreement-upload).
+- **Identity document**: upload it with [`POST /identity`](/api-ref/apps/gov-fr/identity-upload). Skip it if Invopop has marked your workspace as trusted.
 
-A `submitted` status in the response means the submission is under review; the workflow advances once a decision is made.
+The call fails with `400` when a required one is missing.
+
+| `status` | Meaning |
+|---|---|
+| `submitted` | The submission is under review. The workflow continues once a decision is made. |
+| `accepted` | The party is approved, and the registration continues. |
+| `rejected` | The party is rejected. `notes` gives the reason. |
+
+Once a decision is made, calling this endpoint again returns the same decision.
+
+In sandbox, send `{"response": "reject"}` to simulate a rejection. Any other value, or no body, approves the party.

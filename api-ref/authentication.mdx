@@ -1,23 +1,49 @@
 ---
 title: "Authentication"
 icon: "lock-a"
-description: Generate an access token to start using an Invopop workspace.
+description: "Authenticate requests to the Invopop API with a workspace API key sent as a bearer token."
 ---
 
-Invopop API keys are created in [Admin](https://access.invopop.com) under **API keys**, or by clicking <kbd>Manage API keys</kbd> from **Configuration → API keys** in the [Console](https://console.invopop.com). Click <kbd>New API key</kbd>, choose the workspace the key will act on, give it a name and an optional description, and tick the **Read** or **Admin** permission for each service the key needs (All services, Access, Transform, Silo). The token is shown once on creation. For security reasons, we don’t store it. Copy it now, or you’ll need to create a new API key if it’s lost. See [API keys](/console/api-keys) for the full permission model.
+Every request to the Invopop API carries an API key in the `Authorization` header. Each key belongs to a single workspace and has its own permissions, so sandbox and live workspaces always use different keys.
 
-<Tip>
-  Invopop uses JSON Web Tokens. If you're interested in seeing the contents, head over to [JWT.io](https://jwt.io) and paste your token to see what's
-  inside.
-</Tip>
+Keys are created in [Admin](https://access.invopop.com). See [API keys](/console/api-keys) for how to create one and which permissions to give it. The token is shown only once, when the key is created.
 
-Tokens must be included in the `Authorization` HTTP header in all requests as a type `Bearer`.
+## Send the token
 
-Test everything is working correctly using the [ping](/api-ref/utils/ping)
-endpoint and curl:
+Include the token in the `Authorization` HTTP header of every request, as type `Bearer`:
+
+```
+Authorization: Bearer <TOKEN>
+```
+
+The examples in this documentation read the token from the `INVOPOP_TOKEN` environment variable. Set it once in your terminal, replacing `<TOKEN>` with your own:
 
 ```bash
-$ curl -H "Authorization: Bearer [token]" https://api.invopop.com/utils/v1/ping
-
-{"ping":"pong"}
+export INVOPOP_TOKEN="<TOKEN>"
 ```
+
+Keep tokens out of source code. In an application, read them from an environment variable or your secrets manager, and use one token per workspace.
+
+## Test the token
+
+Call the [ping](/api-ref/utils/ping) endpoint to confirm that your connection and credentials are valid:
+
+```bash
+curl -H "Authorization: Bearer $INVOPOP_TOKEN" https://api.invopop.com/utils/v1/ping
+```
+
+```json
+{
+  "ping": "pong"
+}
+```
+
+A successful ping confirms the token is valid, but says nothing about its permissions. If another endpoint rejects a request with a permission error, check the key's [permissions](/console/api-keys#permissions) in Admin.
+
+<Prompt description="Have your agent wire the token into this project and verify it." icon="key" actions={["copy", "cursor"]}>
+Read https://docs.invopop.com/api-ref/authentication.md and https://docs.invopop.com/console/api-keys.md. Add Invopop API access to this project: read the token from the INVOPOP_TOKEN environment variable or this project's secrets mechanism, never from source code, and send it as an Authorization Bearer header to https://api.invopop.com. Implement a small client with a ping method that calls GET /utils/v1/ping and returns true on pong, plus a helper that fetches a UUID from GET /utils/v1/uuid?v=7 for idempotent PUT requests. Keep one client instance per workspace, because each Invopop workspace has its own token. Add a test that calls ping when the variable is set and is skipped otherwise.
+</Prompt>
+
+<Tip>
+  Invopop tokens are JSON Web Tokens (JWT), so any JWT decoder can show you what a token contains. A token is a credential: only decode it with a tool you trust, and prefer a sandbox token.
+</Tip>

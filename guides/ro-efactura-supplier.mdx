@@ -24,7 +24,7 @@ Authorization uses ANAF's OAuth flow. Invopop generates a registration link, and
 
 This guide will...
 
-1. Walk you through the process of creating the workflows necessary to register your own company and/or your customers' parties (in a [white label setup](/guides/white-label)) using the [Romania app](/apps/romania),
+1. Walk you through the process of creating the workflows necessary to register your own company and/or your customers' parties (in a [white label setup](/workspace/white-label)) using the [Romania app](/apps/romania),
 2. Explain how the certificate holder accepts the terms and authorizes Invopop on ANAF's site, and
 3. Explain how to renew or revoke the authorization.
 
@@ -47,6 +47,20 @@ To register a party with RO e-Factura, you will need:
 <Note>
   ANAF signs in with the same certificate in both environments, so even sandbox registrations need a real certificate with SPV access. Only the invoices are kept apart: in sandbox, they go to ANAF's test environment.
 </Note>
+
+### One workspace per party
+
+<Warning>
+  A party can only be registered in **one workspace at a time**, across all Invopop workspaces, sandbox and live included. Registering a CIF that is already registered in another workspace fails with `party belongs to a different workspace`.
+</Warning>
+
+This comes from a limitation on ANAF's side: its authorization doesn't separate test from production. The certificate holder signs in on the same ANAF site for both, and ANAF doesn't issue separate credentials for each environment. Invopop therefore keeps a single pair of credentials per party, used by one workspace.
+
+To move a party from sandbox to live, or between any two workspaces:
+
+1. [Unregister the party](#unregister-a-supplier) in the workspace where it is registered.
+2. Run the **RO register party** workflow on the party in the new workspace.
+3. Accept the terms and complete the ANAF authorization again.
 
 ## Setup
 
@@ -114,24 +128,20 @@ The **Subscribe to periodic execution** step needs the **RO sync received invoic
 
 </Step>
 
-{/* Hidden until notifications before an ANAF authorization expires are available.
-<Step title="Configure the token validation workflow (in development)">
+<Step title="Configure the token validation workflow">
 
-<Warning>
-  Not implemented yet. Notifications before an ANAF authorization expires are in development and will soon be supported through the app configuration. The workflow below shows how they will work.
-</Warning>
+ANAF authorizations last one year, after which the party has to complete the registration again. This workflow checks the party's authorization and continues on one of two branches:
 
-ANAF authorizations last one year, after which the party has to complete the registration again. This workflow checks the party's authorization and continues on one of three branches:
-
-- **ok**: the authorization is valid, nothing to do.
 - **warning**: the authorization expires soon. The template sends you an email with the **Notify via email** step.
 - **expired**: the authorization has expired and sending or receiving fails until the party registers again. The template sends you an email.
 
 The step also returns the expiry date as the `refresh_token_deadline` argument (`DD/MM/YYYY`), which you can use in the email.
 
 <Frame>
-  <img width="600" src="/assets/guides/ro-efactura-validate-token.png" alt="RO validate token workflow with its ok, warning and expired branches" />
+  <img width="600" src="/assets/guides/ro-efactura-validate-token.png" alt="RO validate token workflow with its warning and expired branches" />
 </Frame>
+
+Add the workflow to your workspace, then pick it as the **Token Workflow** in the RO e-Factura app configuration (**Settings → Apps**, then **Configure** on the app). Invopop checks the parties once a day and runs the workflow on a party a week before its authorization expires, and once more after it has expired. A party renewed in between is skipped. Without a token workflow, parties are not notified.
 
 <Card iconType="duotone" title="RO validate token workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=ro-validate-token" horizontal>
   Add to my workspace →
@@ -148,13 +158,8 @@ The step also returns the expiry date as the `refresh_token_deadline` argument (
 </Tabs>
 
 </Step>
-*/}
 
 </Steps>
-
-<Info>
-  We will offer notifications before an ANAF authorization expires in the future. Until then, keep track of the one-year expiry and [renew the authorization](#renew-the-authorization) in time.
-</Info>
 
 ## Register a supplier
 
@@ -167,6 +172,10 @@ Use the [Create an entry](/api-ref/silo/entries/create-an-entry-put) endpoint to
 Use the company's Romanian CIF and address. The county goes in `state` as its ISO 3166-2:RO code (`B` for Bucharest) and, in Bucharest, the sector goes in `locality`:
 
 <Supplier />
+
+<Warning>
+  Replace the example CIF `12345674` with the party's own CIF. The example is most likely already registered in another workspace, so registering it would fail with `party belongs to a different workspace`.
+</Warning>
 
 In the Console, click <kbd>Build</kbd>, ensure there are no errors, and click <kbd>Save</kbd>. The party appears with an `Empty` state.
 
@@ -205,7 +214,7 @@ The **Wait ANAF link registration** step waits indefinitely. It continues as soo
     </Frame>
   </Tab>
   <Tab title="Third-party companies">
-    If you issue invoices for third parties ([white label](/guides/white-label)), add a webhook after the **Register with ANAF** step to receive the `siloEntryId`.
+    If you issue invoices for third parties ([white label](/workspace/white-label)), add a webhook after the **Register with ANAF** step to receive the `siloEntryId`.
 
     Use the [Fetch an Entry endpoint](/api-ref/silo/entries/fetch-an-entry) to get the registration link from the `meta` object:
 
@@ -291,7 +300,7 @@ At this point, you're ready to start sending invoices on behalf of the party. He
 
 ## White label registration
 
-If you register parties for your own customers ([white label](/guides/white-label)), you can show the terms in your own interface and send the certificate holder straight to ANAF. Call the endpoints in this order, with your workspace's API token:
+If you register parties for your own customers ([white label](/workspace/white-label)), you can show the terms in your own interface and send the certificate holder straight to ANAF. Call the endpoints in this order, with your workspace's API token:
 
 <Steps>
 
@@ -363,7 +372,7 @@ The job continues once the authorization succeeds, and the party moves to <Badge
 ANAF authorizations last one year. To renew one, run the **RO register party** workflow again on the same party entry and complete the authorization with the certificate. The party keeps its history and received invoices continue from where they stopped. Terms already accepted carry over, so the link goes straight to ANAF unless the terms have changed since.
 
 <Note>
-  Notifications before an authorization expires are in development and will soon be supported through the app configuration.
+  With the token validation workflow configured in the app (see the setup steps above), you are notified a week before an authorization expires and again once it has expired.
 </Note>
 
 ## Unregister a supplier

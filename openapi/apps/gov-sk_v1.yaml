@@ -1,0 +1,279 @@
+# OpenAPI gov-sk v1 Specification
+# This document is created by hand.
+openapi: 3.1.0
+info:
+  contact:
+    email: dev@invopop.com
+    name: Invopop Developers
+  description:
+    Set of end-points for the Slovakia app, to complete a supplier's
+    onboarding without the hosted onboarding pages.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  title: Slovakia Service API
+  version: 0.1.0
+servers:
+  - description: production
+    url: https://api.invopop.com
+security:
+  - InvopopAuth: []
+paths:
+  /apps/gov-sk/v1/entry/{silo_entry_id}/link:
+    get:
+      operationId: fetchEntryLink
+      summary: Fetch the onboarding link
+      description: |-
+        Returns the link of the hosted onboarding pages, to send to the
+        company when it completes the onboarding itself.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: The onboarding link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-sk/v1/entry/{silo_entry_id}/representative:
+    post:
+      operationId: setEntryRepresentative
+      summary: Set the representative's email
+      description: |-
+        Sets the email of the person acting for the company. Invopop uses
+        it to contact them about the terms of service. The onboarding can
+        only be confirmed once the email is set.
+
+        The request also sends the current version of the party to the
+        onboarding.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Representative"
+      responses:
+        "204":
+          description: Email stored.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-sk/v1/entry/{silo_entry_id}/terms:
+    get:
+      operationId: fetchEntryTerms
+      summary: Fetch the terms of service
+      description: |-
+        Returns the terms of service that the supplier accepts, in
+        Markdown.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: The terms of service.
+          content:
+            text/markdown:
+              schema:
+                type: string
+                example: |-
+                  These terms apply when you authorize Invopop S.L. ("Invopop") to act on behalf of your company...
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: acceptEntryTerms
+      summary: Accept the terms of service
+      description: |-
+        Records that the supplier accepts the terms of service on behalf
+        of the company.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "204":
+          description: Acceptance stored.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-sk/v1/entry/{silo_entry_id}/confirm:
+    post:
+      operationId: confirmEntry
+      summary: Confirm the onboarding
+      description: |-
+        Submits the onboarding, which is decided at once. Requires the
+        representative's email and the accepted terms of service. An
+        onboarding already submitted is returned as it is.
+
+        When the onboarding is approved, the waiting **Wait for eFaktúra
+        registration** step continues the registration workflow once FS SR
+        has sent the company's verification token. In sandbox, no token is
+        needed. When it is rejected, the response carries the reason.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: The decision of the onboarding.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfirmResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+components:
+  parameters:
+    SiloEntryID:
+      name: silo_entry_id
+      in: path
+      required: true
+      description: ID of the `org.Party` silo entry being onboarded.
+      schema:
+        type: string
+        example: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+
+  schemas:
+    LinkResponse:
+      type: object
+      required: [link]
+      properties:
+        link:
+          type: string
+          description: Link of the hosted onboarding pages, to send to the company.
+          example: "https://gov-sk.invopop.app/reg/<ref>/start"
+
+    Representative:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          description: |-
+            Email of the person acting for the company. Invopop uses it to
+            contact them about the terms of service.
+          example: "jana.novakova@example.sk"
+
+    ConfirmResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          description: State of the onboarding after the decision.
+          enum: ["approved", "rejected"]
+          example: "approved"
+        notes:
+          type: string
+          description: Description of the rejection reason. Only when rejected.
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human-readable description of the error.
+          example: "Fill in a valid email."
+
+  responses:
+    BadRequest:
+      description: |-
+        The request is not valid, the email is missing or not valid, the
+        email was not set before confirming, or the onboarding is already
+        submitted.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "Fill in the email before you confirm."
+
+    Unauthorized:
+      description: Missing or invalid authentication token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "invalid or missing enrollment token"
+
+    NotFound:
+      description: |-
+        The silo entry does not exist, or it has no onboarding. Run the
+        registration workflow first.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "onboarding not found"
+
+    UnprocessableEntity:
+      description: |-
+        The silo entry does not contain a party with a valid Slovak tax ID
+        (DIČ), or the onboarding service refused the request, such as a
+        confirmation before the terms of service are accepted.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "party has no slovak tax ID (DIČ)"
+
+    InternalServerError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "party entry could not be fetched"
+
+  securitySchemes:
+    InvopopAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |-
+        Authenticate using a valid Invopop enrollment token in the `Bearer`
+        scheme.
+
+        Example: `Authorization: Bearer <token>`

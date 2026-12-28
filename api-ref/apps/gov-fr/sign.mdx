@@ -1,14 +1,15 @@
 ---
-title: "Sign agreement mandate"
-description: "Stamp the signer's signature onto the mandate and store the result as the signed agreement."
+title: "Accept general terms"
+description: "Record that the party's representative accepts Invopop's general terms."
 openapi: "POST /apps/gov-fr/v1/entry/{silo_entry_id}/sign"
 ---
 
-Stamps the signer's signature onto the generated mandate PDF and stores the result as the entry's signed agreement. Satisfies the `sign` step on the approval flow.
+Records that the representative accepts Invopop's general terms. Show them the terms first, with [`GET /terms`](/api-ref/apps/gov-fr/terms).
 
-Two modes:
+This call doesn't sign the mandate. Invopop issues and signs it when the party is registered in the Annuaire.
 
-- **Drawn**: pass a PNG or JPEG image in `signature` (≤ 4 MB). The image is inked onto the signature box.
-- **Typed**: omit `signature`. The signer's name is rendered as a typed signature.
+The body is optional. `signature` is deprecated: the API accepts it and ignores it.
 
-The silo entry must have signer fields set (given name, surname, and role) before calling. Use together with `POST /identity`, then call `POST /confirm` to finalise.
+Once the party is approved, calling this endpoint has no effect.
+
+Next, upload the identity document with [`POST /identity`](/api-ref/apps/gov-fr/identity-upload), then call [`POST /confirm`](/api-ref/apps/gov-fr/confirm). If Invopop has marked your workspace as trusted, skip `POST /identity`: it fails with `400`.

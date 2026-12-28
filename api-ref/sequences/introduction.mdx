@@ -1,42 +1,103 @@
 ---
-title: "Introduction"
-description: "The Invopop Sequence service makes it easy to reliably generate sequential numbers."
+title: "Sequences overview"
+sidebarTitle: "Introduction"
+description: "The Invopop Sequence service reliably generates sequential numbers for documents, without gaps or duplicates."
 ---
 
-Most countries around the world require a sequential ID or code for business
-documents like invoices to make them easier to follow. This service resolves that
-problem.
+Most countries require a sequential code on business documents like invoices. Generating one is harder than it looks: a counter in a database works for simple cases, but once requests arrive from distributed systems you need a guarantee that numbers are issued without skips or duplicates. The Sequence service gives you that guarantee, even under a high volume of simultaneous requests.
 
-Generating sequential numbers is more complex than it might seem at first
-glance. For simple use-cases, a counter field inside a standard relational
-database is probably sufficient, the problem however is once your project scales
-and you need guarantees that requests from distributed systems will continue to
-generate numbers without skips or duplication.
+Most integrations never call this API directly. The **Add sequential code** workflow step numbers documents for you; see [Series](/console/series) for how to set it up. Use the API when you want to create series or issue numbers yourself.
 
-Our Sequence service is designed and built to be highly resilient. Behind the
-scenes we use a global transaction database
-([CockroachDB](https://www.cockroachlabs.com)) to ensure data is stored
-reliably, along with our own layers of queues and processes that ensure a single
-process is responsible for handling any given sequence. This means our systems
-can receive a high volume of requests at the same time, and still reliably
-return numbers in series.
+## Key concepts
 
-## Key Concepts
+The Sequence service has two objects:
 
-The sequence service contains two key objects:
+- **[Series](/api-ref/sequences/series/overview)**: the definition of a code template, with its prefix, padding, start number and suffix.
+- **[Entry](/api-ref/sequences/entries/overview)**: a single number issued from a series.
 
-- Series: the definition of a code template.
+## Create a series
 
-- Entry: a single "entry" in the series.
+Create a series with a `PUT` request, using a UUID you generate as its ID:
 
-These are described in the following sections.
+```bash
+curl -X PUT "https://api.invopop.com/sequence/v1/series/{id}" \
+  -H "Authorization: Bearer $INVOPOP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Spanish Invoices",
+    "code": "INV",
+    "prefix": "ES-",
+    "padding": 5,
+    "start": 1,
+    "suffix": "",
+    "description": "Series for Spanish invoice numbering"
+  }'
+```
 
-## OpenAPI
+Response:
 
-The Sequence OpenAPI 3.0 definition is available for download in YAML here:
+```json
+{
+  "id": "835bb1ca-e7c4-41e6-9e88-464de54cc08e",
+  "name": "Spanish Invoices",
+  "code": "INV",
+  "prefix": "ES-",
+  "padding": 5,
+  "suffix": "",
+  "description": "Series for Spanish invoice numbering",
+  "created_at": "2022-03-03T22:18:50Z",
+  "updated_at": "2022-03-03T22:18:50Z"
+}
+```
 
-<Card
-  title="Sequence V1 OpenAPI Definition"
-  icon="link"
-  href="https://api.invopop.com/openapi/sequence/v1.yaml"
-/>
+## Issue the next number
+
+To generate the next code in a series, create an entry:
+
+```bash
+curl -X PUT "https://api.invopop.com/sequence/v1/series/{series_id}/entries/{entry_id}" \
+  -H "Authorization: Bearer $INVOPOP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "meta": {
+      "invoice_id": "abc123",
+      "customer": "Customer Name"
+    }
+  }'
+```
+
+Response:
+
+```json
+{
+  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "series_id": "835bb1ca-e7c4-41e6-9e88-464de54cc08e",
+  "code": "ES-00001",
+  "meta": {
+    "invoice_id": "abc123",
+    "customer": "Customer Name"
+  },
+  "previous_id": null,
+  "sigs": [],
+  "created_at": "2023-01-25T08:04:14.245Z",
+  "updated_at": "2023-01-25T08:04:14.245Z"
+}
+```
+
+The `code` field in the response contains the generated number only (prefix, padded number and suffix), without the series code. Use it in your document's `code` field, and set the document's `series` field yourself if you want the series code to appear. The series object does not report its current position; to find the latest number, list the series entries, which are returned newest first.
+
+## Fetch series
+
+Retrieve all series in your workspace:
+
+```bash
+curl -X GET "https://api.invopop.com/sequence/v1/series" \
+  -H "Authorization: Bearer $INVOPOP_TOKEN"
+```
+
+Fetch a specific series by ID:
+
+```bash
+curl -X GET "https://api.invopop.com/sequence/v1/series/{series_id}" \
+  -H "Authorization: Bearer $INVOPOP_TOKEN"
+```

@@ -67,11 +67,12 @@ The country scope only populates a task if the corresponding country-level flow 
 | Country | ISO | Regimes |
 |---|---|---|
 | Argentina | ar | `arca` |
-| Australia | au | (country scope only; Peppol with PINT A-NZ) |
+| Australia | au | (country scope only; Peppol with PINT A-NZ, also uses `peppol`) |
 | Belgium | be | (uses `peppol` only) |
 | Brazil | br | `nfe`, `nfse` |
 | Colombia | co | `dian` |
 | Croatia | hr | (country scope only; own eRačun regime) |
+| Czech Republic | cz | `eet` (sales recording; its `invoicing` leaf holds the recording sales questions) |
 | Denmark | dk | `nemhandel` (also uses `peppol`) |
 | Germany | de | (uses `peppol` only) |
 | Finland | fi | `finvoice` (also uses `peppol`) |
@@ -99,6 +100,7 @@ Folder slugs are lowercase; subheadings in composers use the canonical brand spe
 |---|---|
 | `arca` | ARCA |
 | `dian` | DIAN |
+| `eet` | EET 2.0 |
 | `finvoice` | Finvoice |
 | `nemhandel` | NemHandel |
 | `peppol` | Peppol |
@@ -252,6 +254,8 @@ If the guide spans several tasks, use the same task-organised shape as `app-<reg
 
 In BE, DE, FR, NO composers, Peppol acts as another scope alongside the country scope and any country-specific regimes:
 
+Germany imports only the Peppol `compliance` and `receiving` leaves. German suppliers register through the Germany app, not Peppol's own registration, so the shared `supplier` leaf does not apply, and the German `invoicing` leaf holds its own Peppol answers.
+
 ```mdx
 import PepCompliance from '/snippets/faqs/peppol/leaves/compliance.mdx';
 import PepInv from '/snippets/faqs/peppol/leaves/invoicing.mdx';
@@ -315,6 +319,11 @@ For single-regime countries, country-level operations or tech content goes into 
 | `apps/argentina.mdx` | `ar/composers/app-arca.mdx` |
 | `guides/ar-arca-invoices.mdx` | `ar/composers/guide-arca-invoicing.mdx` |
 | `guides/ar-arca-suppliers.mdx` | `ar/composers/guide-arca-supplier.mdx` |
+| `faq/australia.mdx` | `au/composers/page-faq.mdx` |
+| `compliance/australia.mdx` | `au/composers/page-compliance.mdx` |
+| `guides/au-registration.mdx` | `au/composers/guide-peppol-supplier.mdx` |
+| `guides/au-invoicing.mdx` | `au/composers/guide-peppol-invoicing.mdx` |
+| `guides/au-receiving.mdx` | `au/composers/guide-peppol-receiving.mdx` |
 | `faq/belgium.mdx` | `be/composers/page-faq.mdx` |
 | `compliance/belgium.mdx` | `be/composers/page-compliance.mdx` |
 | `guides/be-peppol.mdx` | `be/composers/guide-peppol-invoicing.mdx` |
@@ -329,6 +338,11 @@ For single-regime countries, country-level operations or tech content goes into 
 | `apps/colombia.mdx` | `co/composers/app-colombia.mdx` |
 | `guides/co-dian-invoicing.mdx` | `co/composers/guide-dian-invoicing.mdx` |
 | `guides/co-dian-registration.mdx` | `co/composers/guide-dian-supplier.mdx` |
+| `faq/czech-republic.mdx` | `cz/composers/page-faq.mdx` |
+| `compliance/czech-republic.mdx` | `cz/composers/page-compliance.mdx` |
+| `apps/czech-republic.mdx` | `cz/composers/app-eet.mdx` |
+| `guides/cz-eet-sales.mdx` | `cz/composers/guide-eet-invoicing.mdx` |
+| `guides/cz-eet-registration.mdx` | `cz/composers/guide-eet-supplier.mdx` |
 | `faq/denmark.mdx` | `dk/composers/page-faq.mdx` |
 | `compliance/denmark.mdx` | `dk/composers/page-compliance.mdx` |
 | `apps/denmark.mdx` | `dk/composers/app-nemhandel.mdx` |
@@ -338,7 +352,10 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/cb-denmark.mdx` | `dk/composers/guide-peppol-invoicing.mdx` |
 | `faq/germany.mdx` | `de/composers/page-faq.mdx` |
 | `compliance/germany.mdx` | `de/composers/page-compliance.mdx` |
-| `guides/de-ubl.mdx` | `de/composers/guide-peppol-invoicing.mdx` |
+| `apps/germany.mdx` | `de/composers/app-germany.mdx` |
+| `guides/de-invoicing.mdx` | `de/composers/guide-peppol-invoicing.mdx` |
+| `guides/de-registration.mdx` | `de/composers/guide-peppol-supplier.mdx` |
+| `guides/de-receiving.mdx` | `de/composers/guide-peppol-receiving.mdx` |
 | `guides/cb-germany.mdx` | `de/composers/guide-peppol-invoicing.mdx` |
 | `faq/finland.mdx` | `fi/composers/page-faq.mdx` |
 | `compliance/finland.mdx` | `fi/composers/page-compliance.mdx` |
@@ -348,13 +365,10 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/fi-finvoice-receiving.mdx` | `fi/composers/guide-finvoice-receiving.mdx` |
 | `faq/croatia.mdx` | `hr/composers/page-faq.mdx` |
 | `compliance/croatia.mdx` | `hr/composers/page-compliance.mdx` |
-| `faq/hungary.mdx` | `hu/composers/page-faq.mdx` |
-| `compliance/hungary.mdx` | `hu/composers/page-compliance.mdx` |
 | `faq/spain.mdx` | `es/composers/page-faq.mdx` |
 | `compliance/spain.mdx` | `es/composers/page-compliance.mdx` |
 | `apps/spain.mdx` | `es/composers/app-spain.mdx` |
 | `apps/verifactu-spain.mdx` | `es/composers/app-verifactu.mdx` |
-| `apps/ticketbai-spain.mdx` | `es/composers/app-ticketbai.mdx` |
 | `apps/facturae-spain.mdx` | `es/composers/app-facturae.mdx` |
 | `guides/es-verifactu.mdx` | `es/composers/guide-verifactu-invoicing.mdx` |
 | `guides/es-verifactu-supplier.mdx` | `es/composers/guide-verifactu-supplier.mdx` |
@@ -423,6 +437,10 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/ro-efactura-receiving.mdx` | `ro/composers/guide-efactura-receiving.mdx` |
 | `faq/slovakia.mdx` | `sk/composers/page-faq.mdx` |
 | `compliance/slovakia.mdx` | `sk/composers/page-compliance.mdx` |
+| `apps/slovakia.mdx` | `sk/composers/app-efaktura.mdx` |
+| `guides/sk-efaktura.mdx` | `sk/composers/guide-efaktura-invoicing.mdx` |
+| `guides/sk-efaktura-supplier.mdx` | `sk/composers/guide-efaktura-supplier.mdx` |
+| `guides/sk-efaktura-receiving.mdx` | `sk/composers/guide-efaktura-receiving.mdx` |
 | `faq/saudi-arabia.mdx` | `sa/composers/page-faq.mdx` |
 | `apps/saudi-arabia.mdx` | `sa/composers/app-zatca.mdx` |
 | `guides/sa-zatca-clearance-reporting.mdx` | `sa/composers/guide-zatca-invoicing.mdx` |

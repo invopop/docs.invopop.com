@@ -4,7 +4,7 @@ The content and configuration powering the documentation available at [docs.invo
 
 ### 👩‍💻 Development
 
-Install the [Mintlify CLI](https://www.npmjs.com/package/mintlify) to preview the documentation changes locally. To install, use the following command:
+Install the [Mintlify CLI](https://www.npmjs.com/package/mint) to preview the documentation changes locally. To install, use the following command:
 
 ```
 npm i -g mint
@@ -33,7 +33,7 @@ The `gobl-build.sh` script:
 To use the script:
 
 ```bash
-./build-min-files.sh
+./gobl-build.sh
 ```
 
 The script will:
@@ -92,7 +92,6 @@ You can use the CLI to check your OpenAPI file for errors using the following co
 
 ```
 mint openapi-check <openapiFilenameOrUrl>
-
+```
 
 Thanks for reading!
-```

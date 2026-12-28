@@ -1,0 +1,59 @@
+import InvoiceMin from '/snippets/invoices/au/invoice.min.mdx';
+import Invoice from '/snippets/invoices/au/invoice.mdx';
+import CreditNoteMin from '/snippets/invoices/au/credit-note.min.mdx';
+import CreditNote from '/snippets/invoices/au/credit-note.mdx';
+import SelfBilledMin from '/snippets/invoices/au/self-billed.min.mdx';
+import SelfBilled from '/snippets/invoices/au/self-billed.mdx';
+
+<AccordionGroup>
+	<Accordion title="Example invoice">
+
+		In this example, an Australian supplier invoices another Australian business over Peppol.
+
+		Notice:
+
+		- the `$addons` field is set to `peppol-pint-v1`, which applies the PINT A-NZ rules on top of EN 16931,
+		- both parties carry a `peppol` inbox with scheme `0151` and their ABN as the code; build adds the matching Peppol endpoint,
+		- every tax combo sets its `key`: `standard` for the 10% GST rate (category `S`), and `zero` with a `0%` percent for a GST-free supply (category `Z`),
+		- the `ordering.code` carries the purchase order reference, since PINT A-NZ requires a buyer reference or a purchase order reference, and,
+		- there are no calculations in some fields; these will be made automatically when uploading.
+
+		<CodeGroup>
+			<InvoiceMin />
+			<Invoice />
+		</CodeGroup>
+	</Accordion>
+
+	<Accordion title="Example credit note">
+
+		In this example, the supplier issues a credit note that corrects part of a previous invoice.
+
+		Notice:
+
+		- the `type` is set to `credit-note`, which becomes a PINT A-NZ credit note,
+		- the `preceding` array references the original invoice by its `series`, `code` and `issue_date`, with a `reason`, and,
+		- the same send workflow generates and sends it.
+
+		<CodeGroup>
+			<CreditNoteMin />
+			<CreditNote />
+		</CodeGroup>
+	</Accordion>
+
+	<Accordion title="Example self-billed invoice (RCTI)">
+
+		In this example, the buyer issues a recipient created tax invoice (RCTI) on behalf of its supplier.
+
+		Notice:
+
+		- the `$tags` field is set to `self-billed`,
+		- the supplier is still the party that supplies the goods, and the customer is the buyer that issues the invoice, and,
+		- the send workflow must generate the `pint-aunz-self-billed-invoice-v1` document type instead of `pint-aunz-invoice-v1`.
+
+		<CodeGroup>
+			<SelfBilledMin />
+			<SelfBilled />
+		</CodeGroup>
+	</Accordion>
+
+</AccordionGroup>

@@ -82,6 +82,8 @@ The workflow adds a public **agreement signing link** to the party's silo entry.
 
 <Step title="Have the representative sign">
 The link opens a short hosted wizard: the representative confirms their name and role (prefilled from the party's contact person), reviews the agreement document, and signs it — drawing a signature that is stamped onto the agreement.
+
+The wizard is in Danish and English. It opens in the language the representative's browser prefers, or in English when that is neither, and they can switch at the top of the page. The agreement is signed in the language the wizard shows.
 </Step>
 
 <Step title="Wait for registration to complete">
@@ -105,6 +107,8 @@ Integrators building their own onboarding UI can drive the signing step without 
 |---|---|
 | `GET /v1/entry/:silo_entry_id/agreement` | The agreement PDF to render on screen: the signed one once it exists, the unsigned document before that. |
 | `POST /v1/entry/:silo_entry_id/sign` | Sign it. Send `document` with a PDF you signed yourself, or `signature` with a drawn PNG/JPEG to have it stamped onto ours; send neither and the signer's typed name is used. |
+
+Both endpoints also take `?lang=da` or `?lang=en` for the agreement's language. Send the same `lang` to both, so the representative signs the agreement they reviewed. Without `lang`, they follow the request's `Accept-Language` header, and any other value answers `400`. Once the agreement is signed, `GET` returns it in the language it was signed in.
 
 Both endpoints read the signer from the party entry, so the first person in the party's `people` list must carry a name and a role before either is called.
 

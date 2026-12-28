@@ -10,6 +10,7 @@ Invopop issues, receives and processes business documents (invoices, credit note
 - Console: `https://console.invopop.com`, the web UI over the same API.
 - Docs: any page as Markdown by appending `.md`; index at https://docs.invopop.com/llms.txt; GOBL index at https://docs.gobl.org/llms.txt.
 - MCP servers: `https://docs.invopop.com/mcp` and `https://docs.gobl.org/mcp` (HTTP transport).
+- Account MCP server: `https://api.invopop.com/mcp` (HTTP transport, browser sign-in or a workspace token as Bearer). Its tools run the same API calls; see https://docs.invopop.com/invopop-mcp/index.md.
 - Skill: `npx skills add https://docs.invopop.com` installs https://docs.invopop.com/skill.md.
 
 ## Mental model
@@ -198,7 +199,7 @@ Every service is versioned in the path (`/silo/v1`, `/transform/v1`, `/sequence/
 | Issue invoices in a country, with template and examples | `https://docs.invopop.com/guides/<iso2>-<regime>.md` |
 | Country FAQ and authority error codes | `https://docs.invopop.com/faq/<country>.md` |
 | What a workflow step does | `https://docs.invopop.com/apps/<app>.md` |
-| Workflows, conditions, error handling | `https://docs.invopop.com/guides/workflows.md` |
+| Workflows, conditions, error handling | `https://docs.invopop.com/console/workflow-intro.md`, `https://docs.invopop.com/console/workflow-conditions.md` |
 | Webhooks | `https://docs.invopop.com/guides/webhooks.md` |
 | Corrections | `https://docs.invopop.com/guides/correct-invoice.md` |
 | White label (invoicing on behalf of your customers) | `https://docs.invopop.com/workspace/white-label.md` |

@@ -1,0 +1,98 @@
+---
+title: "United Arab Emirates guide"
+sidebarTitle: "Overview"
+description: Generate Peppol PINT AE invoices and credit notes for the UAE, and import PINT AE documents as GOBL invoices.
+---
+
+import GenerateWorkflow, { aeGenerateWorkflow } from '/snippets/workflows/ae/generate.mdx';
+import ExampleAccordion from '/snippets/invoices/ae/accordion.mdx';
+import UaeResources from '/snippets/tables/uae-resources.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+
+## Introduction
+
+UAE e-invoices use **PINT AE**, the UAE version of the Peppol International (PINT) invoice, in UBL 2.1. Accredited Service Providers (ASPs) exchange them over Peppol and report each one to the Federal Tax Authority. See [Invoicing compliance in the UAE](/compliance/uae) for more details.
+
+<Warning>
+Invopop isn't an ASP in the UAE yet, so it doesn't send, receive or report PINT AE documents. It generates the PINT AE XML for your invoices, which you send through your ASP, and imports the PINT AE documents your ASP delivers as GOBL invoices. For availability, contact us at [support@invopop.com](mailto:support@invopop.com).
+</Warning>
+
+## What Invopop supports
+
+| Capability | Status |
+| --- | --- |
+| Generate PINT AE invoices and credit notes | <Badge color="green">Supported</Badge> |
+| Import PINT AE documents through the API | <Badge color="green">Supported</Badge> |
+| Send PINT AE documents over Peppol as an ASP | <Badge color="yellow">Planned</Badge> |
+| Receive PINT AE documents over Peppol as an ASP | <Badge color="yellow">Planned</Badge> |
+| Report Tax Data Documents to the FTA | <Badge color="yellow">Planned</Badge> |
+
+## Prerequisites
+
+- **The [`peppol-pint-v1` addon](https://docs.gobl.org/addons/peppol-pint-v1)** in `$addons` on every invoice, with `$regime` set to `AE`. It validates the PINT AE rules when the invoice is built, and the addon page lists the UAE fields, such as the transaction type, the credit note reason and the exemption reasons.
+
+## Generate PINT AE
+
+All of the following steps must be carried out from the [Invopop Console](https://console.invopop.com).
+
+<Steps>
+  <Step title="Connect the OASIS UBL app">
+    1. Navigate to **Configuration** → **Apps**.
+    2. Find **OASIS UBL** in the app discovery list and click **Connect**.
+  </Step>
+  <Step title="Configure the invoice workflow">
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={aeGenerateWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+        <GenerateWorkflow />
+      </Tab>
+    </Tabs>
+
+    The workflow runs these steps:
+
+    1. **Add sequential code** sets the invoice's `code` from a series. Remove it if your own system numbers the invoices.
+    2. **Sign envelope** signs the invoice.
+    3. **Generate UBL document** converts the invoice to PINT AE (document type `pint-ae-invoice-v1`), validates it and stores the XML on the entry. Credit notes use the same document type.
+
+    For self-billed invoices, set `"$tags": ["self-billed"]` on the invoice and use the document type `pint-ae-self-billed-invoice-v1`, which writes PINT AE Self-Billing.
+  </Step>
+</Steps>
+
+Once the job finishes, the XML is one of the entry's files. [Fetch it](/api-ref/silo/entries/files-fetch) and send it through your ASP.
+
+## Import PINT AE
+
+Use the [Import an entry](/api-ref/silo/entries/import-an-entry-post) endpoint to turn a PINT AE invoice or credit note, such as one your ASP delivers, into a silo entry:
+
+1. Send the PINT AE XML as the request body. You don't need to name the format: it's detected from the document.
+2. The new entry holds the GOBL invoice, with the `peppol-pint-v1` addon already set, and keeps the original XML as one of its files.
+
+```bash cURL
+curl -X POST 'https://api.invopop.com/silo/v1/entries/import' \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
+  -H 'Content-Type: application/xml' \
+  --data-binary @invoice.xml
+```
+
+To convert the XML without storing anything, use [Import a format to GOBL](/api-ref/silo/gobl/convert-import) instead. Its response holds the GOBL envelope in `data`.
+
+## Example invoices
+
+<ExampleAccordion />
+
+---
+
+<UaeResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in the UAE →
+</Card>
