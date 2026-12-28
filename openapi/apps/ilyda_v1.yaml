@@ -273,49 +273,6 @@ paths:
         "502":
           $ref: "#/components/responses/BadGateway"
 
-  /apps/ilyda/entry/{silo_entry_id}/status:
-    get:
-      operationId: fetchEntryStatus
-      summary: Fetch the registration status
-      description: |-
-        Returns where the registration stands, without changing it: its
-        state, whether the terms are accepted, how the contract was signed,
-        and ILYDA's reason when it was rejected.
-      parameters:
-        - $ref: "#/components/parameters/SiloEntryID"
-      responses:
-        "200":
-          description: The registration's status.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Status"
-              examples:
-                signed:
-                  summary: Signed, not yet sent
-                  value:
-                    state: "pending"
-                    terms_accepted: true
-                    agreement_method: "drawn"
-                rejected:
-                  summary: Rejected by ILYDA
-                  value:
-                    state: "rejected"
-                    terms_accepted: true
-                    agreement_method: "certificate"
-                    key: "review-other"
-                    notes: "The tax office doesn't match the supplier's ΑΦΜ."
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
 components:
   parameters:
     SiloEntryID:
@@ -330,7 +287,7 @@ components:
   schemas:
     Details:
       type: object
-      required: [business_activity, taxis_authorized_on]
+      required: [business_activity, taxis_authorized_on, document_types]
       properties:
         business_activity:
           type: string
@@ -345,8 +302,9 @@ components:
           example: "2026-12-01"
         document_types:
           type: array
+          minItems: 1
           description: |-
-            Document types the supplier issues:
+            Document types the supplier issues, at least one:
 
               - `b2b` - Invoices to private sector businesses.
               - `b2g` - Invoices to public sector entities.
@@ -402,32 +360,6 @@ components:
       properties:
         state:
           $ref: "#/components/schemas/State"
-        key:
-          type: string
-          description: Key of ILYDA's reason, when the registration was rejected.
-        notes:
-          type: string
-          description: ILYDA's notes, when the registration was rejected.
-
-    Status:
-      type: object
-      required: [state, terms_accepted]
-      properties:
-        state:
-          $ref: "#/components/schemas/State"
-        terms_accepted:
-          type: boolean
-          description: Whether the supplier accepted the terms and conditions.
-        agreement_method:
-          type: string
-          description: |-
-            How the contract was signed, missing until it is signed:
-
-              - `drawn` - Signed online with a drawn signature.
-              - `generated` - Signed online with the typed name.
-              - `certificate` - Uploaded, signed with a digital certificate.
-              - `uploaded` - Uploaded, signed by hand.
-          enum: ["drawn", "generated", "certificate", "uploaded"]
         key:
           type: string
           description: Key of ILYDA's reason, when the registration was rejected.

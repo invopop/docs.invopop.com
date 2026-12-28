@@ -143,14 +143,14 @@ The representative follows the link and completes the [registration wizard](#the
 
 <Step title="Wait for ILYDA's approval">
 
-In live workspaces, ILYDA is notified by email, reviews the signed contract and enables the supplier. The **Wait for ILYDA approval** step then stores the approved party, countersigned by Invopop, as a new version of the entry, and the state changes to <Badge color="green">Registered</Badge>. If ILYDA rejects the registration, the workflow fails with their reason (see [Corrections and re-registration](#corrections-and-re-registration)).
+In live workspaces, ILYDA is notified by email, reviews the signed contract and enables the supplier. The **Wait for ILYDA approval** step then stores the approved party, countersigned by Invopop, as a new version of the entry, and the state changes to <Badge color="green">Registered</Badge>. The contract countersigned by ILYDA is attached to the entry as `agreement.pdf`: download it from the entry's **Files** tab in the Console, or with the [Fetch a File](/api-ref/silo/entries/files-fetch) endpoint. If ILYDA rejects the registration, the workflow fails with their reason (see [Corrections and re-registration](#corrections-and-re-registration)).
 
 </Step>
 
 </Steps>
 
 <Note>
-  An approval covers the party as it was when ILYDA approved it. If the party changes afterwards, the **Register supplier with ILYDA** step fails with `the party changed after its approval`; restore the approved details to continue. Running the workflow on a party that is already approved and unchanged publishes no new link. A tax ID that another entry has registered fails with `the tax ID is already registered by silo entry <id>`.
+  A party can be registered once. Running the workflow on a party that is already registered fails with `the silo entry already has an active registration`, also when its details have changed. A tax ID that another entry has registered fails with `the tax ID is already registered by silo entry <id>`.
 </Note>
 
 Once the supplier is registered, head over to the [myDATA issuing invoices guide](/guides/gr-iapr) to start sending invoices on their behalf.
@@ -173,8 +173,6 @@ To use your own pages instead of the registration link, call the ILYDA app API w
     [`POST /confirm`](/api-ref/apps/ilyda/confirm) sends the registration to ILYDA and returns its `state`: `reviewing` in live, `approved` in sandbox.
   </Step>
 </Steps>
-
-[`GET /status`](/api-ref/apps/ilyda/status) returns the registration's state at any point, with ILYDA's reason if it was rejected.
 
 ## The registration wizard
 
@@ -203,28 +201,16 @@ Changing the details after accepting the terms or signing means accepting and si
 |---|---|---|
 | Business activity | `business_activity` | Yes |
 | Date of TAXIS authorization | `taxis_authorized_on` | Yes, `YYYY-MM-DD`. Any date in sandbox. |
-| Document types | `document_types` | Any of `b2b` (businesses), `b2g` (public sector), `b2c` (retail) |
+| Document types | `document_types` | At least one of `b2b` (businesses), `b2g` (public sector), `b2c` (retail) |
 | ISP name | `isp_name` | Only with B2C |
 | ISP contract number | `isp_contract_number` | Only with B2C |
 | ISP contract date | `isp_contract_date` | Only with B2C, `YYYY-MM-DD` |
 
 Greek regulation requires suppliers that issue B2C retail documents to have a backup internet service provider (ISP), so the contract includes an ISP section for them.
 
-## Tracking a registration
-
-The wizard and [`GET /status`](/api-ref/apps/ilyda/status) report the registration's state. The party entry is <Badge color="yellow">Processing</Badge> while the wait step is queued and becomes <Badge color="green">Registered</Badge> when it completes; if the registration is rejected or canceled, the wait step fails and the workflow sets the entry to <Badge color="red">Error</Badge>.
-
-| `state` | Wait step | What to do |
-|---|---|---|
-| <Badge color="yellow">pending</Badge> | Queued | Wait for the supplier to complete the wizard. |
-| <Badge color="blue">reviewing</Badge> | Queued | Wait for ILYDA's review. |
-| <Badge color="green">approved</Badge> | Completes | The supplier is registered. |
-| <Badge color="red">rejected</Badge> | Fails with ILYDA's reason | See [Corrections and re-registration](#corrections-and-re-registration). |
-| <Badge color="gray">canceled</Badge> | Fails | Run the workflow again. |
-
 ## Corrections and re-registration
 
-- **ILYDA asks for a correction.** The representative opens the same link, sees ILYDA's reason and clicks **Sign again** to fix the details, sign and send. Run the workflow again on the party so a new wait step picks the registration up.
+- **ILYDA rejects the registration.** Invopop support is notified automatically and will contact you with the next steps.
 - **The link expired, or the registration was canceled.** Run the workflow again on the same party.
 - **Removing a supplier.** There is no unregister workflow. The supplier revokes ILYDA's authorization in myTaxisnet, and you notify [support@invopop.com](mailto:support@invopop.com) to complete the offboarding with ILYDA.
 
