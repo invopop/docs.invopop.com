@@ -170,7 +170,7 @@ The details from this form are sent securely to our local partner who will be re
 We will update the supplier with the provided _codice fiscale_ for future use but will not store any type of credentials.
 
 <Warning>
-  These credentials will expire every 90 days. You must first update your credentials on the official AdE web portal, then enter these new credentials in our registration form. You can use the same registration link to update your credentials.
+  These credentials will expire every 90 days. You must first update your credentials on the official AdE web portal, then enter these new credentials in our registration form. You can use the same registration link to update your credentials. If you [moved the registration](#move-a-registration-to-another-entry), use the link on the new entry.
 </Warning>
 
 If the credentials expire before they're renewed, the supplier's next receipt, refund or void fails: the step ends `KO` with the fault code `invalid-credentials` ("Please update the credentials for the supplier"). The code appears in the [job's faults](/api-ref/transform/jobs/fetch-a-job#response-faults) and in the `faults` of a [webhook](/guides/webhooks) step in the workflow's error flow. Invopop doesn't warn before the 90 days are up, so track the renewal date on your side, and use that fault code to prompt the supplier to renew through the same registration link. Sandbox doesn't check credentials, so this case can only happen in live.
@@ -220,7 +220,7 @@ The whole registration process can also be completed programmatically. This is u
 
     A `200` response means the registration is complete and the post-registration workflow configured in the app will be launched. Errors are returned as `{"error": "<message>"}`, and the message says what went wrong:
 
-    - A `400` response means the request can't be accepted as sent: the link is invalid or expired, a required field is missing, the `fiscal_id` doesn't match the supplier's Partita IVA (the message shows both values), the supplier was unregistered after the link was created, or our local partner rejected the _codice fiscale_, password or PIN. If the supplier was unregistered, run the registration workflow again and use the new link.
+    - A `400` response means the request can't be accepted as sent: the link is invalid or expired, a required field is missing, the `fiscal_id` doesn't match the supplier's Partita IVA (the message shows both values), the supplier was unregistered, or their registration moved to another entry, after the link was created, or our local partner rejected the _codice fiscale_, password or PIN. If the supplier was unregistered, run the registration workflow again and use the new link. If the registration moved, use the link on the new entry.
     - A `500` response means the request failed on our side or our local partner's, and can be retried. If the message says the credentials were saved but the follow-up workflow couldn't be started, submit the same request again.
 
     While the supplier is registered, the outcome of each submission is recorded on their silo entry, in the `meta` row where the `key` is `registration-attempt`. You can check it in the Console or by [fetching the silo entry](/api-ref/silo/entries/fetch-an-entry).
@@ -228,6 +228,19 @@ The whole registration process can also be completed programmatically. This is u
     The same endpoint can be called again with the same link to update the supplier's credentials when they expire.
   </Step>
 </Steps>
+
+## Move a registration to another entry
+
+A Partita IVA can only be registered on one silo entry at a time. If you create a second entry for a supplier that's already registered in the same workspace, run the [registration workflow](#register-a-supplier) on the new entry to move the registration to it. You don't need to unregister the old entry first.
+
+- The new entry gets its own registration link. The old link stops working, so share the new one with the supplier and use it for the 90-day credential renewal.
+- The supplier's AdE credentials are kept. If they had already submitted them, you can keep issuing receipts without asking for them again.
+- Entry states don't move. The old entry keeps its state, and the new one stays in `Processing` until credentials are submitted through its link.
+- Running the unregister workflow on the old entry afterwards doesn't affect the new one.
+
+Avoid issuing receipts for the supplier while the workflow runs: one sent at the moment of the move can fail with "Supplier not registered" and must be sent again.
+
+If the Partita IVA is registered in a different workspace, the registration is refused. Unregister it there first.
 
 ## Unregister a supplier
 
