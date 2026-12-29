@@ -1,9 +1,7 @@
 ---
 title: "Lookup guide"
-sidebarTitle: "Lookup"
+sidebarTitle: "Overview"
 description: "Validate tax IDs against official registers in your workflows, and correct parties with the registered data."
-icon: "magnifying-glass"
-iconType: "solid"
 ---
 
 import InvoiceValidateCustomer, { lookupInvoiceValidateCustomerWorkflow } from '/snippets/workflows/lookup/invoice-validate-customer.mdx';
@@ -26,10 +24,26 @@ The step checks the party's `tax_id`, and a French SIREN in `identities`. Other 
 
 The step asks the register that issues the tax ID:
 
-- **Spanish tax IDs** go to the AEAT census. See [Spanish tax IDs](#spanish-tax-ids).
-- **French VAT numbers** go to the DGFiP, and **French SIRENs** go to Sirene. See [French tax IDs](#french-tax-ids).
-- **UK VAT numbers** go to HMRC. See [UK tax IDs](#uk-tax-ids).
+- **Spanish tax IDs** go to the AEAT census.
+- **French VAT numbers** go to the DGFiP, and **French SIRENs** go to Sirene.
+- **UK VAT numbers** go to HMRC.
 - **Other EU VAT numbers** go to VIES.
+
+## Country guides
+
+The country guides say what each register checks and what the correction writes:
+
+<CardGroup cols={3}>
+  <Card title="Spain" icon="https://assets.invopop.com/flags/es.svg" href="/guides/lookup-spain">
+    Spanish tax IDs (NIF) in the AEAT census.
+  </Card>
+  <Card title="France" icon="https://assets.invopop.com/flags/fr.svg" href="/guides/lookup-france">
+    VAT numbers with the DGFiP, and SIRENs with Sirene.
+  </Card>
+  <Card title="United Kingdom" icon="https://assets.invopop.com/flags/gb.svg" href="/guides/lookup-united-kingdom">
+    UK VAT numbers in the VAT register of HMRC.
+  </Card>
+</CardGroup>
 
 ## Set up the step
 
@@ -90,7 +104,7 @@ The step returns `KO`:
 
 - **`not-found`**: the register does not hold the tax ID. Check the tax ID with your customer. To reject these invoices automatically, see [Stop on an unregistered customer](#stop-on-an-unregistered-customer).
 - **`revoked`**: the register identifies the party, but the tax authority revoked the tax ID, so it has no legal effect. Ask your customer for a valid tax ID.
-- **`input`**: the register rejects the tax ID as badly formed, for example a code with the wrong length. Correct the tax ID in the document and run the job again. The step also returns this code when the party lacks data that the register needs, for example `AEAT needs the name of a natural person to check a DNI or NIE`. Add the name to the party and run the job again. A French party whose SIREN does not match its VAT number also returns `input`. Correct the SIREN or the VAT number.
+- **`input`**: the register rejects the tax ID as badly formed, for example a code with the wrong length. Correct the tax ID in the document and run the job again. The step also returns this code when the party lacks data that the register needs, for example `AEAT needs the name of a natural person to check a DNI or NIE`. Add the name to the party and run the job again.
 
 ### The step is skipped
 
@@ -156,34 +170,8 @@ In the Console, you find it in the **Meta** tab in the right sidebar of the entr
 ```
 </Accordion>
 
-- **French parties:** the value is `dgfip` for a party with a VAT number, also when the party has a SIREN. It is `sirene` for a party with only a SIREN.
 - **One value per entry:** a workflow that checks the customer and the supplier keeps the register of the last step.
 - A step that is skipped, or whose register does not answer, writes nothing, and the value of an earlier run stays.
-
-## Spanish tax IDs
-
-Lookup checks Spanish tax IDs (NIF) in the census of AEAT, the Spanish tax agency. AEAT holds every NIF, not only the NIFs registered for intra-EU trade, and gives the registered name.
-
-- **Companies** are identified by the NIF alone. A wrong or empty name still gives a valid answer with the registered name.
-- **Natural persons**, such as self-employed workers (autónomos), have a DNI or NIE as their NIF. AEAT needs the person's name to check it. A name that AEAT accepts returns `found`. A name that belongs to another person returns `not-found`.
-- **Revoked NIFs** return `revoked`. **Deregistered NIFs** return `found-inactive`.
-
-## French tax IDs
-
-- **VAT numbers** go to the DGFiP, the French tax administration, which publishes every active French VAT number. The DGFiP gives no name and no address, so nothing is written. A number that the DGFiP does not hold returns `not-found`.
-- **Businesses without a VAT number**, such as micro-entrepreneurs under the franchise en base, leave the tax ID empty and add their SIREN to `identities`, with the type `SIREN`.
-- **SIRENs** go to Sirene, the French business register, which gives the registered name and the address of the head office. A sole trader gets the person's name. A closed company returns `found-dissolved`, and a SIREN that Sirene does not list returns `not-found`.
-- **A VAT number and a SIREN** are both checked. The SIREN must be the last 9 digits of the VAT number, or the step returns `input`.
-
-To get the name and the address of a French party, add its SIREN to `identities`.
-
-## UK tax IDs
-
-A UK tax ID is a VAT registration number (`GB`). Lookup checks it in the VAT register of HMRC, the UK tax authority, which gives the registered name and address.
-
-- **A trader based outside the UK** gets only its name. HMRC does not give its address, so the party keeps its own.
-- **Northern Ireland** VAT numbers (`XI`) go to VIES, which gives the name only.
-- **Government departments and health authorities** (`GD` and `HA` codes) return `not-supported`.
 
 ## Workflow examples
 
