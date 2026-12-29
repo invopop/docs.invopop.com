@@ -3,7 +3,7 @@ export const WorkflowDiagram = ({ workflow }) => {
     processing: "yellow",
     sent: "blue",
     received: "blue",
-    registered: "green",
+    registered: "purple",
     completed: "green",
     rejected: "red",
     error: "red",
@@ -15,33 +15,43 @@ export const WorkflowDiagram = ({ workflow }) => {
     </Badge>
   );
 
-  // Icon URL per provider. Keys can be a full provider ("silo.state") or any
-  // prefix ("silo", "gov-fr.directory") — the most specific match wins, so a
+  // Icon URL per provider, or a Font Awesome icon name for an app without
+  // its own icon. Keys can be a full provider ("silo.state") or any prefix
+  // ("silo", "gov-fr.directory") — the most specific match wins, so a
   // per-action entry overrides its app-wide one. Providers that resolve to no
   // entry (or null) render an empty square.
   const providerIcons = {
     // Core actions
     "silo.state": "https://silo.invopop.com/images/status.svg",
+    "silo.sign": "https://silo.invopop.com/images/check-badge.svg",
+    "silo.unsign": "https://silo.invopop.com/images/unsign.svg",
     "silo.close": "https://silo.invopop.com/images/check-badge.svg",
     "silo.if": "https://assets.invopop.com/apps/silo/if.svg",
     "silo.folder": "https://silo.invopop.com/images/folder.svg",
     "silo.modify": "https://silo.invopop.com/images/modify.svg",
     "silo.correct": "https://silo.invopop.com/images/replace.svg",
+    "silo.export": "https://silo.invopop.com/images/replace.svg",
     "silo.sleep": "https://assets.invopop.com/icons/sleep.svg",
     silo: "https://assets.invopop.com/apps/silo/icon.svg",
     "sequence.enumerate": "https://sequence.invopop.com/images/enumerate.svg",
     "transform.job.create": "https://transform.invopop.com/images/jobs.svg",
     webhook: "https://webhook.invopop.com/icon.svg",
-    lookup: "https://lookup.invopop.com/icon.png",
+    lookup: "magnifying-glass",
     dropbox: "https://dropbox.invopop.com/icon.png",
     pdf: "https://pdf.invopop.com/file-pdf.svg",
     // Apps
     peppol: "https://assets.invopop.com/apps/peppol/icon.svg",
     ubl: "https://assets.invopop.com/apps/ubl/logo.svg",
     cii: "https://assets.invopop.com/apps/cii/logo.svg",
+    "gov-au": "https://assets.invopop.com/flags/au.svg",
+    "gov-co": "https://assets.invopop.com/flags/co.svg",
+    "gov-cz": "https://assets.invopop.com/flags/cz.svg",
+    "gov-de": "https://assets.invopop.com/flags/de.svg",
     "gov-dk": "https://assets.invopop.com/flags/dk.svg",
     "gov-fi": "https://assets.invopop.com/flags/fi.svg",
     "gov-fr": "https://assets.invopop.com/flags/fr.svg",
+    "gov-it": "https://assets.invopop.com/flags/it.svg",
+    "gov-sk": "https://assets.invopop.com/flags/sk.svg",
     "chorus-pro": "https://assets.invopop.com/apps/chroruspro/icon.svg",
     "gov-es": "https://assets.invopop.com/apps/gov-es/icon.svg",
     "gov-es.sii": "https://assets.invopop.com/apps/sii/icon.svg",
@@ -49,6 +59,7 @@ export const WorkflowDiagram = ({ workflow }) => {
     "gov-es.facturae": "https://assets.invopop.com/apps/facturae/icon.svg",
     verifactu: "https://assets.invopop.com/apps/verifactu/icon.svg",
     "gov-pl": "https://assets.invopop.com/apps/ksef/icon.svg",
+    "gov-ro": "https://assets.invopop.com/flags/ro.svg",
     "gov-sa": "https://assets.invopop.com/apps/zatca/icon.svg",
     "gov-ar": "https://assets.invopop.com/apps/arca/icon.svg",
     "at-pt": "https://assets.invopop.com/apps/at-pt/icon.svg",
@@ -60,10 +71,11 @@ export const WorkflowDiagram = ({ workflow }) => {
     chargebee: "https://assets.invopop.com/apps/chargebee/icon.svg",
     stripe: "https://assets.invopop.com/apps/stripe/icon.svg",
     email: "https://assets.invopop.com/apps/email/icon.svg",
+    connect: "https://assets.invopop.com/icons/connect.svg",
     cron: "https://assets.invopop.com/apps/cron/icon.svg",
+    tables: "https://assets.invopop.com/apps/tables/icon.svg",
     ilyda: "https://assets.invopop.com/apps/ilyda/icon.svg",
     invoicexpress: "https://assets.invopop.com/apps/invoicexpress/icon.svg",
-    plemsi: "https://assets.invopop.com/flags/co.svg",
   };
 
   const iconFor = (provider) => {
@@ -82,7 +94,8 @@ export const WorkflowDiagram = ({ workflow }) => {
         title={provider}
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-gray-950/10 bg-white dark:border-white/10 dark:bg-white/5"
       >
-        {url ? <img src={url} alt="" className="h-4 w-4" /> : null}
+        {url && url.startsWith("http") ? <img src={url} alt="" className="h-4 w-4" /> : null}
+        {url && !url.startsWith("http") ? <Icon icon={url} iconType="solid" size={14} /> : null}
       </span>
     );
   };
@@ -128,7 +141,7 @@ export const WorkflowDiagram = ({ workflow }) => {
     (steps || []).map((step) => {
       counter.n += 1;
       const n = counter.n;
-      const branches = (step.next || []).filter((b) => b.steps && b.steps.length > 0);
+      const branches = (step.next || []).filter((b) => Array.isArray(b.steps));
       return (
         <div key={step.id || "step-" + n}>
           {step.notes ? <NoteRow text={step.notes} /> : null}

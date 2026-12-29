@@ -9,17 +9,17 @@ import ZUGFeRDExample from '/snippets/workflows/chargebee/cb-zugferd.mdx'
 import XRechnungExample from '/snippets/workflows/chargebee/cb-xrechnung.mdx'
 import FAQ from '/snippets/faqs/de/composers/guide-peppol-invoicing.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
-import { chargebeeCbZugferdWorkflow } from '/snippets/workflows/chargebee/cb-zugferd-data.mdx';
-import { chargebeeCbXrechnungWorkflow } from '/snippets/workflows/chargebee/cb-xrechnung-data.mdx';
+import { chargebeeCbZugferdWorkflow } from '/snippets/workflows/chargebee/cb-zugferd.mdx';
+import { chargebeeCbXrechnungWorkflow } from '/snippets/workflows/chargebee/cb-xrechnung.mdx';
 
 Germany supports two structured e-invoicing formats: **ZUGFeRD** and **XRechnung**. Both are valid and supported by Invopop, but they serve different purposes and have different requirements.
 
-- **ZUGFeRD** is the most common choice for B2B invoicing. It has fewer validation constraints, which is why we always recommend embedding the XML inside a PDF — your customer receives a standard-looking PDF that also contains a machine-readable file. No per-customer setup is required.
+- **ZUGFeRD** is the most common choice for B2B invoicing. It has fewer validation constraints, which is why we always recommend embedding the XML inside a PDF: your customer receives a standard-looking PDF that also contains a machine-readable file. No per-customer setup is required.
 - **XRechnung** is primarily used for B2G invoicing (invoicing public authorities). It has stricter validations and more required fields, but if your customers require it, Invopop fully supports it.
 
-This guide assumes you have already connected the Chargebee app and completed the general setup — see the [Chargebee overview](/guides/chargebee) first if you haven't.
+This guide assumes you have already connected the Chargebee app and completed the general setup. If you haven't, see the [Chargebee overview](/guides/chargebee) first.
 
-**Required apps:** [UN/CEFACT CII](/apps/uncefact-cii)
+**Required apps:** [Germany](/apps/germany), for the ZUGFeRD workflow
 
 <iframe
   className="w-full aspect-video rounded-xl"
@@ -31,13 +31,87 @@ This guide assumes you have already connected the Chargebee app and completed th
   loading="lazy"
 ></iframe>
 
+## Letting each customer choose a format
+
+Each Chargebee customer can receive a plain PDF, a ZUGFeRD invoice or an XRechnung invoice. You choose the format per customer with the `cf_invopop_workflow` custom field. Each format has its own workflow.
+
+<Steps>
+  <Step title="Add one workflow per format">
+    Add the workflows you need to your workspace: the [Chargebee PDF invoice](https://console.invopop.com/redirect/workflows/new?template=chargebee-cb-invoice) workflow, and the ZUGFeRD and XRechnung workflows from [Workflows](#workflows) below. Give each one a short, distinct name. You will use these names as dropdown values in Chargebee.
+  </Step>
+  <Step title="Set the default workflow">
+    In the Chargebee app configuration, set **Workflow** to the format most of your customers need. ZUGFeRD suits most B2B customers.
+  </Step>
+  <Step title="Create the customer field in Chargebee">
+    In Chargebee, go to **Settings** → **Configure Chargebee** → **Custom Fields** and create a dropdown field on customers with the API name `cf_invopop_workflow`. Use your workflow names as the dropdown values. Set the field at signup, by hand or with [bulk operations](https://www.chargebee.com/docs/2.0/bulk-operations.html). A customer with an empty field uses the default workflow.
+  </Step>
+  <Step title="Set a payment workflow">
+    If **Import payments** is enabled, set a **Payment workflow** too. Otherwise payments follow the customer's workflow, and a `bill/invoice` workflow stops them with a `schema-mismatch` error. See [Importing payments](/guides/chargebee#importing-payments).
+  </Step>
+</Steps>
+
+The app matches the field value against the names of your workflows that start with the **Import document from Chargebee** step. The match ignores case. A workflow UUID also works. A value that matches no workflow fails the import with `No workflow called "NAME" was found`.
+
+<Warning>
+  **A plain PDF is not an e-invoice.**
+
+  When you and your business customer are both established in Germany, invoices must be EN 16931 e-invoices, such as ZUGFeRD or XRechnung:
+
+  - **From 1 January 2027:** if your prior-year turnover is above €800k.
+  - **From 1 January 2028:** for every issuer.
+  - **Exceptions:** some invoices stay outside the rule, such as invoices of €250 or less.
+
+  Keep the PDF workflow for consumers and for buyers not established in Germany. A buyer abroad may still ask for an e-invoice, such as Peppol.
+
+  See the [Germany FAQ](/faq/germany) for the transition rules and exceptions.
+</Warning>
+
+<Note>
+  **Why not one workflow with an If/Else step:** the step's condition reads the GOBL invoice. The app copies only the `cf_gobl_` keys listed in [Custom fields & metadata](/guides/chargebee#custom-fields-metadata) into it. A condition on your own Chargebee field, such as `cf_invoice_format`, never sees its value.
+</Note>
+
 ## Using Chargebee's email delivery
 
-For Invopop to update the invoice in Chargebee and trigger Chargebee's own email delivery to your customer, you will need a **Full Access API key**. Beyond that, the following conditions must be met in Chargebee — if any of these are not in place, Chargebee will not forward the generated PDF (or XML, in the case of XRechnung) to your customer:
+The Chargebee app does not email your customers. It posts links to the generated files on the Chargebee invoice, and Chargebee attaches those files (the ZUGFeRD PDF, or the XRechnung XML) to its own invoice email only if your site is set up for it.
 
-1. The `SEND_EINVOICE_NOTIFICATION` feature flag must be enabled on your Chargebee site. Contact your Chargebee representative to enable this.
-2. The `cf_invopop_include` custom field must be present and set to `true` on each customer you want to process.
-3. Invoice and credit note email notifications must be enabled on your Chargebee site.
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'actorBkg':'#e8f5ee','actorBorder':'#169958','actorTextColor':'#103830','actorLineColor':'#94a3b8','signalColor':'#1a8a55','signalTextColor':'#1a8a55','loopTextColor':'#1a8a55','noteBkgColor':'#ffffff','noteBorderColor':'#169958','noteTextColor':'#103830','labelBoxBkgColor':'#169958','labelBoxBorderColor':'#1a8a55','labelTextColor':'#ffffff','sequenceNumberColor':'#ffffff'}}}%%
+sequenceDiagram
+    participant IV as Invopop
+    participant CB as Chargebee
+    participant C as Customer
+    IV->>CB: Comment with links to the generated files
+    alt SEND_EINVOICE_NOTIFICATION enabled
+        CB->>C: Invoice email with the e-invoice attached
+    else Flag not enabled
+        CB-->>C: No e-invoice in the email
+    end
+```
+
+<Steps>
+  <Step title="Invopop posts the files">
+    When the workflow finishes, the **Update Chargebee** step posts a comment on the Chargebee invoice or credit note with links to the files the workflow generated. This happens with or without the flag, and needs a **Full Access API key**.
+  </Step>
+  <Step title="Chargebee emails the customer">
+    If the flag is enabled and the settings below are in place, Chargebee attaches the files from that comment to its invoice email. Otherwise the files are only available through the links in the comment.
+  </Step>
+</Steps>
+
+These must be in place in Chargebee:
+
+| Setting | Where | Who sets it |
+| ------- | ----- | ----------- |
+| `SEND_EINVOICE_NOTIFICATION` feature flag | Chargebee back office. It is **not** visible in your Chargebee settings or in Invopop | Chargebee support or your Chargebee account manager, on request |
+| `cf_invopop_include` set to `true` on the customer | Customer custom fields | You |
+| Invoice and credit note email notifications | Chargebee email notification settings | You |
+
+<Warning>
+  The feature flag is enabled per Chargebee site. Ask Chargebee to enable it on your test site and again on your live site. Chargebee may also apply other conditions, such as the countries of your site and your customers, so confirm with Chargebee that it covers the invoices you send.
+</Warning>
+
+<Tip>
+  A successful job means Invopop generated the files and posted them to Chargebee. It does not mean your customer received an email. If the files are in the invoice comments but not in the email, check the settings above with Chargebee.
+</Tip>
 
 ## Workflows
 
@@ -46,7 +120,28 @@ For Invopop to update the invoice in Chargebee and trigger Chargebee's own email
     <Card title="Chargebee ZUGFeRD" icon="code-branch" iconType="duotone" href="https://console.invopop.com/redirect/workflows/new?template=chargebee-cb-zugferd" horizontal>
       Add to my workspace →
     </Card>
-    The ZUGFeRD workflow downloads the existing Chargebee PDF, generates the ZUGFeRD-compliant XML, and embeds the XML into the PDF to produce a single hybrid document. Chargebee then picks up the result and sends it to your customer. No per-customer configuration is required beyond having a valid German supplier set up in Invopop.
+    The ZUGFeRD workflow downloads the existing Chargebee PDF, generates the ZUGFeRD-compliant XML, and embeds the XML into the PDF to produce a single hybrid document. Chargebee then picks up the result and sends it to your customer. Beyond having a valid German supplier set up in Invopop, the template includes one additional step that addresses a specific requirement:
+
+    **1. Bank details**
+
+    When an invoice is paid by bank transfer, ZUGFeRD requires bank details to be present on the invoice. They come from one of two places:
+
+    - **Virtual bank account:** if a customer pays to a virtual bank account in Chargebee, for example a Stripe virtual IBAN, the app adds that account to the invoice. You don't need to fill anything for that customer.
+    - **Add bank details step:** for other bank transfer invoices, such as [offline payments](https://www.chargebee.com/docs/payments/2.0/offline-checkout/offline_payments), Chargebee gives no destination account. Fill your IBAN and BIC/SWIFT code in the **Add bank details** workflow step. Both fields are required.
+
+    The step runs when the invoice has no payment instructions, or has bank transfer as its payment means. It also covers paid invoices and credit notes without bank details.
+
+    Workflows created from an older template end the step's condition with `&& doc?.payment?.terms?.due_dates != nil`. Remove that line. It skips paid invoices and credit notes. A ZUGFeRD credit note with bank transfer as its payment means but no IBAN fails validation with `CII-SR-470`.
+
+    <Warning>
+      The step replaces the bank details already on the invoice, including a customer's virtual IBAN. If any customer pays to a virtual bank account, add this line at the end of the step's condition:
+
+      ```
+      && len(doc?.payment?.instructions?.credit_transfer ?? []) == 0
+      ```
+
+      The step then fills only invoices without a bank account.
+    </Warning>
 
     <Tabs>
       <Tab title="Workflow">
@@ -61,23 +156,53 @@ For Invopop to update the invoice in Chargebee and trigger Chargebee's own email
     <Card title="Chargebee XRechnung" icon="code-branch" iconType="duotone" href="https://console.invopop.com/redirect/workflows/new?template=chargebee-cb-xrechnung" horizontal>
       Add to my workspace →
     </Card>
-    XRechnung is used for invoicing German public authorities. The template includes a few additional steps compared to ZUGFeRD, each addressing a specific requirement:
+    XRechnung is used for invoicing German public authorities. It needs more data on your supplier than ZUGFeRD, and the template includes a few additional steps, each addressing a specific requirement:
 
-    **1. Bank details**
+    **1. Supplier contact and inbox**
 
-    XRechnung requires bank details to be present on the invoice. Chargebee typically includes this information in its PDF template, but it is not available via the API — so we cannot fetch it automatically. You will need to add your IBAN (and optionally your BIC/SWIFT code) directly into the **Adding bank details** workflow step. The IBAN alone is sufficient.
+    XRechnung requires a contact person and an electronic address for the seller (BR-DE-5 and PEPPOL-EN16931-R020). Chargebee never sends an inbox, and sends a contact person only in some setups. Add both to your supplier in the [console](https://console.invopop.com), under **Contacts** → **Suppliers**:
 
-    **2. Leitweg-ID as the buyer reference (ordering code)**
+    - **Person:** one contact person, with an email address and a telephone number. XRechnung also requires a seller email and telephone (BR-DE-6 and BR-DE-7). The XML takes them from this person first.
+    - **Inbox:** the email address where you receive e-invoices, or your Peppol ID.
 
-    Some German public sector customers require a **Leitweg-ID** to be present on the invoice as the buyer reference. This is typically entered as the PO number on the subscription in Chargebee. However, XRechnung expects this value in the buyer reference field, which Invopop maps to the ordering code — not the purchase order code. The **Map PO to ordering code** step handles this automatically, moving the value from the PO field into the correct place.
+    Without them, the first XRechnung job fails with `GOBL-DE-XRECHNUNG-BILL-INVOICE-04` (supplier people) and `GOBL-DE-XRECHNUNG-BILL-INVOICE-08` (supplier inboxes). Credit notes copy the supplier from the original invoice, so add the person and inbox before you issue your first XRechnung invoice.
 
-    If you prefer not to use the PO number for this, or if you need to set it independently, you can use the `cf_gobl_ordering` custom field instead, providing the value as JSON:
+    **2. Bank details**
 
-    ```json
-    {"code": "991-12345678-06"}
-    ```
+    XRechnung requires bank details to be present on the invoice. They come from one of two places:
 
-    **3. Customer inbox (delivery routing)**
+    - **Virtual bank account:** if a customer pays to a virtual bank account in Chargebee, for example a Stripe virtual IBAN, the app adds that account to the invoice. You don't need to fill anything for that customer.
+    - **Add bank details step:** for other invoices, Chargebee gives no destination account. Fill your IBAN, and optionally your BIC/SWIFT code, in the **Add bank details** workflow step. The IBAN alone is sufficient.
+
+    The step runs when the invoice has no payment instructions, or has bank transfer as its payment means. It also covers paid invoices and credit notes without bank details. BR-DE-1 requires payment instructions on every invoice and credit note.
+
+    Workflows created from an older template end the step's condition with `&& doc?.payment?.terms?.due_dates != nil`. Remove that line. It skips paid invoices and credit notes. Without other payment instructions, they fail BR-DE-1 (`GOBL-DE-XRECHNUNG-BILL-INVOICE-17`).
+
+    <Warning>
+      The step replaces the bank details already on the invoice, including a customer's virtual IBAN. If any customer pays to a virtual bank account, add this line at the end of the step's condition:
+
+      ```
+      && len(doc?.payment?.instructions?.credit_transfer ?? []) == 0
+      ```
+
+      The step then fills only invoices without a bank account.
+    </Warning>
+
+    **3. Leitweg-ID as the buyer reference (ordering code)**
+
+    German public sector customers require their **Leitweg-ID** as the buyer reference on the invoice. Invopop maps the buyer reference to the ordering code. Set the Leitweg-ID on each public sector customer in Chargebee, as plain text in the `cf_gobl_ordering_code` custom field, for example `991-12345678-06`.
+
+    <Note>
+      The older `cf_gobl_ordering` field, which takes JSON such as `{"code": "991-12345678-06"}`, still works. If a customer has both, `cf_gobl_ordering_code` wins.
+    </Note>
+
+    Use the Leitweg-ID that the authority gives you. It can differ from the authority's Peppol ID. Do not use the PO number of a subscription for it, because a PO number can change at renewal.
+
+    When the invoice has no buyer reference, the **Map PO to ordering code** step uses the PO number, because XRechnung requires one (BR-DE-15). The step skips customers with a `0204` Peppol inbox, so an invoice to such a customer without `cf_gobl_ordering_code` fails.
+
+    Set `cf_gobl_ordering_code` also for a public authority that receives its invoices by email. It has no `0204` inbox, so without `cf_gobl_ordering_code` the step uses the PO number. Credit notes take the PO number from the subscription, not from the original invoice. A B2B credit note whose subscription has no PO number needs `cf_gobl_ordering_code` on the customer, or it fails BR-DE-15.
+
+    **4. Customer inbox (delivery routing)**
 
     Each public authority customer must have either a Peppol inbox or an email address configured so the invoice can be routed correctly. You can set these via custom fields on the customer in Chargebee:
 
@@ -85,19 +210,16 @@ For Invopop to update the invoice in Chargebee and trigger Chargebee's own email
     | ----- | ------------ | ---------------- | ------- |
     | Leitweg-ID (Peppol inbox) | `gobl-customer-inbox-peppol` | `cf_gobl_customer_inbox_peppol` | `0204:991-12345678-06` |
     | E-invoice email | `gobl-customer-inbox-email` | `cf_gobl_customer_inbox_email` | `einvoice@behoerde.de` |
-    | Leitweg-ID (ordering code) | `gobl-ordering` | `cf_gobl_ordering` | `{"code": "991-12345678-06"}` |
+    | Leitweg-ID (ordering code) | `gobl-ordering-code` | `cf_gobl_ordering_code` | `991-12345678-06` |
 
     <Tip>
       Use Chargebee's [bulk operations](https://www.chargebee.com/docs/2.0/bulk-operations.html) to back-populate the inbox and ordering code fields across all your public sector customers before going live.
     </Tip>
 
     <Note>
-      The **Adding bank details** step includes placeholder `bic` and `iban` fields that you must fill in with your own banking details. Note that Chargebee typically includes bank details directly in their PDF template, meaning this information is not available via the API for us to fetch automatically. As a result, bank details need to be added manually to the workflow step. If you don't need to include payment instructions in your invoices, you can remove this step entirely.
+      The **Add bank details** step includes placeholder `bic` and `iban` fields that you must fill in with your own banking details. The app fetches bank details from Chargebee only for customers with a virtual bank account. Other invoices that need bank details get them from this step.
     </Note>
 
-    <Note>
-      The **Map PO to ordering code** step maps the first purchase order code from Chargebee into the `ordering.code` field that XRechnung requires as a buyer reference. This is particularly relevant when invoicing public entities (B2G), where a Leitweg-ID or PO number is mandatory. If the invoice has no purchase order code, the step is safely skipped. If you are not invoicing public entities and do not use ordering references, you can remove this step.
-    </Note>
     <Tabs>
       <Tab title="Workflow">
         <WorkflowDiagram workflow={chargebeeCbXrechnungWorkflow} />

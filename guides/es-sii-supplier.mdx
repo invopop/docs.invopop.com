@@ -4,14 +4,13 @@ sidebarTitle: "Supplier registration"
 description: "Create and register suppliers in Spain with SII."
 ---
 
-import UnregisterExample from '/snippets/workflows/es/sii-unregister.mdx';
-import SupplierRegistration from '/snippets/workflows/es/sii-register.mdx';
+import UnregisterExample, { esSiiUnregisterWorkflow } from '/snippets/workflows/es/sii-unregister.mdx';
+import SupplierRegistration, { esSiiRegisterWorkflow } from '/snippets/workflows/es/sii-register.mdx';
 import Supplier from '/snippets/parties/es/supplier.mdx';
 import SpainResources from '/snippets/tables/spain-resources.mdx';
 import FAQ from '/snippets/faqs/es/composers/guide-sii-supplier.mdx';
+import ValidSignatures from '/snippets/guides/es/valid-signatures.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
-import { esSiiUnregisterWorkflow } from '/snippets/workflows/es/sii-unregister-data.mdx';
-import { esSiiRegisterWorkflow } from '/snippets/workflows/es/sii-register-data.mdx';
 
 ## Introduction
 
@@ -21,15 +20,14 @@ For this process, the supplier can sign the agreement PDF with a valid [digital 
 
 This guide will...
 
-1. Walk you through the process of creating the workflows necessary to onboard yourself and/or your suppliers (in a [white-label setup](/guides/white-label)),
+1. Walk you through the process of creating the workflows necessary to onboard yourself and/or your suppliers (in a [white-label setup](/workspace/white-label)),
 2. Explain how to complete the supplier onboarding wizard, and
 3. Explain the approval process and what to do in case of rejection.
 
 
-
 | - | Sandbox | Live |
 |---|---|---|
-| **Supplier registration** | Required (automated acceptance/rejection) | Required (documents reviewed in less than 72 hours) |
+| **Supplier registration** | Required (automated acceptance/rejection) | Required (documents verified automatically on submission) |
 | **Environment** | Entorno de preproducción AEAT | Live environment |
 
 ## Setup
@@ -71,7 +69,7 @@ This guide will...
 
 ### Create a supplier entry
 
-Whether you issue invoices on behalf of third parties ([white label](/guides/white-label)) or under your own name, the process is essentially the same.
+Whether you issue invoices on behalf of third parties ([white label](/workspace/white-label)) or under your own name, the process is essentially the same.
 
   <Steps>
     <Step title="Upload a supplier">
@@ -142,14 +140,11 @@ Whether you issue invoices on behalf of third parties ([white label](/guides/whi
       </Tab>
     </Tabs>
   </Step>
-  <Step title="Wait for approval">
+  <Step title="Check the registration result">
 
-    The supplier will be entitled to issue invoices as soon as they submit their documentation, and will only be revoked if there was a problem with their documentation.
+    Approval is automated: Invopop verifies the signed agreement and the signatory's ID as soon as the supplier submits them, so there is no manual review or waiting period. The supplier is entitled to issue invoices immediately, and that entitlement is only revoked if the verification finds a problem with their documentation.
 
-    Invopop's commitment is to review agreement documentation in less than 72 hours. However, in practice this will happen in less than 24 hours if the wizard is completed in workdays.
-
-
-    Once registration wizard has been completed, the supplier's status will change to `Registered`. If not successful because the supplier did not complete the process or their documentation was rejected, the status will change to `Rejected`, and you can inspect the job history of this document to see the reason.
+    Once the registration wizard has been completed, the supplier's status will change to `Registered`. If not successful because the supplier did not complete the process or their documentation was rejected, the status will change to `Rejected`, and you can inspect the job history of this document to see the reason.
 
         <Frame caption="Supplier registered successfully">
           <img
@@ -179,7 +174,7 @@ The process is best explained looking at the workflow steps:
     2. **Set state to Processing** labels the silo entry so you know it's in process of registration.
     3. **Wait for supplier registration** waits for the supplier to upload the required documents (signed agreement and ID). The supplier will be entitled to issue invoices through SII immediately after the documents are uploaded.
     4. **Set state to Registered** labels the silo entry so you know registration is complete.
-    5. **Wait for supplier approval** In live environments, Invopop will review the documents provided by the supplier in less than 72 hours. In sandbox, you can configure the workflow step to accept or reject providers. Upon rejection, the workflow will error with a `KO` and the reason for rejection can be reviewed in the Supplier or in the executed job. The supplier's invoice issuing entitlement will be revoked immediately.
+    5. **Wait for supplier approval** In live environments, Invopop automatically verifies the documents provided by the supplier as soon as they are uploaded, so this step completes immediately. In sandbox, you can configure the workflow step to accept or reject providers. Upon rejection, the workflow will error with a `KO` and the reason for rejection can be reviewed in the Supplier or in the executed job. The supplier's invoice issuing entitlement will be revoked immediately.
 
     <Note>In sandbox "Wait for supplier approval" can be configured to accept or reject suppliers.</Note>
 
@@ -202,32 +197,8 @@ These documents can be collected through a multi-step web form (_wizard_) which 
 
 The supplier registration wizard walks you (or your customers) through the necessary legal requirements to issue SII invoices. Each issuer must submit a signed representation agreement between Invopop and the issuer, along with documentation proving their legal authority to enter into such an agreement.
 
-Once you run the Supplier Registration Workflow, you will find the `link_url` in the `meta` property of the supplier entry. Here is an example API response:
+Once you run the Supplier Registration Workflow, you will find the `link_url` in the `meta` property of the supplier entry, as in the [example above](#create-a-supplier-entry).
 
-
-<Accordion title="Example supplier meta registration link">
-```
-data: {
-  ...
-  "meta": [
-    {
-      "id": "...",
-      "created_at": "2025-11-05T15:10:28.132Z",
-      "updated_at": "2025-11-14T15:56:53.727Z",
-      "owner_id": "...",
-      "entry_id": "...",
-      "src": "gov-es",
-      "key": "sii-link",
-      "ref": "Kb01VKCpbxN",
-      "link_url": "https://gov-es.invopop.com/reg/sii/Kb01VKCpbxN",
-      "link_scope": "public",
-      "indexed": true,
-      "shared": true
-    }
-  ]
-}
-```
-</Accordion>
 
 In console, you will find the link in the `Meta` tab in the right sidebar of the supplier's entry.
 
@@ -316,7 +287,7 @@ This wizard can be embedded as an `iframe` to onboard your customers without lea
         alt="Supplier registration wizard"
       />
     </Frame>
-    A green checkmark will indicate success, and the supplier will await approval from our team, which will be made in less than 72 hours.
+    A green checkmark will indicate success. The submitted documents are verified automatically, so the supplier is approved and registered right away unless a problem is found.
   </Step>
 
 </Steps>
@@ -366,50 +337,7 @@ Unregistering a supplier is essentially revoking their invoice issuing privilege
 <AccordionGroup>
 
   <Accordion title="Valid digital signatures for the SII's Supplier Agreement PDF">
-    Digital signatures rely on certificates, but not all certificates serve as proof of identity. The Spanish Tax Agency (AEAT) accepts only qualified certificates—those issued by an authority that has verified the holder's identity in advance.
-
-    For individuals, this means using an official certificate from an accredited provider such as the FNMT. Obtaining that certificate requires submitting your ID and completing identity verification. Because this process already confirms who you are, the AEAT treats the resulting digital signature as legally binding identification. As a result, no additional identity check is needed during registration.
-
-    In contrast, certificates generated directly by applications like Adobe Acrobat do not involve any identity verification. They are self-signed and therefore cannot be used for official submissions or as valid digital signatures in AEAT or government procedures.
-
-    If you wish to obtain a certificate that is valid for most (if not all) Spanish government procedures, you can do so by following the procedure on [certificates page of the FNMT](https://www.sede.fnmt.gob.es/certificados/persona-fisica). For instructions on how to make it available in Acrobat Reader to sign official documents, consult [this PDF](https://www.sede.fnmt.gob.es/documents/10445900/10528353/Firmar_documento_PDF_Adobe_Acrobat_Reader_DC.pdf).
-
-    Otherwise, we require the secondary procedure of signing the document by handwritten signature, and an official ID as proof of identity as required by the AEAT.
-
-    The following certificate providers are accepted:
-
-    - AC ABOGACÍA
-    - ANF AC
-    - ANF CA
-    - BEWOR
-    - CAMERFIRMA
-    - CENTRO TECNOLÓGICO DEL NOTARIADO
-    - CERES FÁBRICA NACIONAL DE MONEDA Y TIMBRE - REAL CASA DE LA MONEDA, E.P.E, M.P. (FNMT-RCM)
-    - CONSORCI AOC (CATCERT)
-    - DEH ONLINE
-    - DIGITEL TS
-    - DIRECCIÓN GENERAL DE LA POLICÍA
-    - DOCUTEN
-    - EADTRUST
-    - EDICOM
-    - ESFIRMA
-    - FIRMAFY
-    - FIRMAPROFESIONAL, S.A.
-    - INDIZE
-    - IZENPE, S.A.
-    - LLEIDANET PKI
-    - LOGALTY SERVICIOS DE TERCERO DE CONFIANZA S.L.
-    - MINISTERIO DE DEFENSA DE ESPAÑA
-    - PERMISSO
-    - REGISTRADORES DE ESPAÑA
-    - SECTIGO
-    - SIA
-    - SIGNATURIT- IVNOSYS
-    - SIGNE AUTORIDAD DE CERTIFICACIÓN
-    - SIGNICAT SPAIN
-    - UANATACA
-    - VALIDATED ID
-    - VINTEGRIS
+    <ValidSignatures />
 </Accordion>
 </AccordionGroup>
 

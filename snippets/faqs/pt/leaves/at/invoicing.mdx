@@ -18,15 +18,21 @@
 
     > `recording envelope: totals: (payable: too high according to Artigo 40.º do CIVA.)`
 
-    **What it means:** Article 40 of the Portuguese VAT Code (_Código do IVA_) sets limits and rules for **simplified invoices** (_faturas simplificadas_). If the payable amount exceeds what is allowed for a simplified invoice in your situation, the rules effectively require a **full invoice** (_fatura completa_) with proper buyer identification—not an anonymous or minimal customer.
+    **What it means:** Article 40 of the Portuguese VAT Code (_Código do IVA_) caps the amount a **simplified invoice** (_fatura simplificada_) can carry. The limits are:
+
+    - **€1,000** for goods sold by retailers or itinerant sellers to buyers who are not taxable persons (final consumers).
+    - **€100** for every other supply of goods or services.
+    - **No limit** for suppliers under the Article 53 small-business exemption regime (since Decree-Law 35/2025).
+
+    Above the applicable limit, a simplified invoice is no longer allowed and the document must be a **full invoice** (_fatura_). Note that a simplified invoice can only carry the fields listed in Article 40, so adding the buyer's name or address to it is not an option — the document type has to change.
 
     **What to do:**
 
-    - Treat the document as a **full invoice** and supply **real customer tax data** when you have it.
-    - If you **do not** have the buyer's tax information, Portuguese practice allows the generic retail customer: set the customer **name** to `Consumidor final` and the **tax ID** to `999999990`.
-    - For transactions **above €1,000**, the law also expects **name and address** on the document. The AT may not always reject submissions that omit some of that detail, but you should follow the rule for full compliance.
+    - Issue the document as a **full invoice** instead of a simplified one.
+    - If the buyer is a **taxable person** (a business or a freelancer invoicing with a NIF), include their **name, address, and NIF** — Article 36 requires these identification elements only for taxable-person buyers.
+    - If the buyer is a **final consumer**, no customer identification is required on a full invoice, whatever the amount. If you don't have their details, leave the `customer` block out, and Invopop will report the document to the AT under the generic final consumer.
 
-    Adjust your GOBL customer block (or equivalent) accordingly and re-run the workflow.
+    In GOBL, drop the `simplified` tag from `$tags` and adjust the `customer` block as above, then re-run the workflow.
   </Accordion>
 
   <Accordion title="Why does my credit note fail with 'The credit note line #N cannot be applied to any line available to credit'?">
@@ -44,6 +50,12 @@
     **What to do:** check that line `#N`'s item name and VAT rate or exemption exactly match a line on the referenced invoice (watch for typos or renamed items), and that it keeps either the original unit price or the original quantity as described above. If everything matches, review credit notes previously issued against the same invoice — the remaining quantity or amount may already have been credited.
 
     Note that a credit note supports exactly **one** `preceding` reference, and line matching only applies when the referenced invoice was issued through Invopop — references to external series (for example, invoices issued by a previous provider) are accepted without matching.
+  </Accordion>
+
+  <Accordion title="How do I deduct a deposit on the final invoice?">
+    Issue each deposit as a normal invoice (FT, FS or FR) when the payment is received. On the final invoice, include the full goods or services in the lines, list the deposit invoices in `preceding`, and add one document-level discount per deposit with `key` set to `deduction`, the deposit `amount`, and the same VAT rate as the deposit invoice. With more than one deposit, link each deduction to its invoice with the `pt-saft-reference` extension (e.g. `FT SERIES-A/1`).
+
+    See [Deduct advance payments](/guides/pt-at#deduct-advance-payments) in the AT issuing invoices guide for a full example.
   </Accordion>
 
   <Accordion title="Why does my payment workflow fail with 'payment type RG is not supported for real-time reporting'?">

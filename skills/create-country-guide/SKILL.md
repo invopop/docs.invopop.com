@@ -5,19 +5,19 @@ description: Create a new country guide (supplier registration + issuing invoice
 
 # Creating country guides
 
-A country's docs ship as a **guide family**: one supplier registration guide plus one issuing/invoicing guide per regime (split established in #498), optionally extended with receiving, reporting, or status guides. Guides are tutorials — the paired `apps/` page is the catalogue/reference. Reference implementations, newest first: `guides/sa-zatca-*.mdx`, `guides/fr-pa-*.mdx` (large families), and the canonical two-page shape in `guides/co-dian.mdx` + `guides/co-dian-supplier.mdx` (also `pt-at`, `pl-ksef`, `gr-iapr`, `br-dfe`). Don't copy the older Spain pages (`es-verifactu*`) — they predate the current pattern.
+A country's docs ship as a **guide family**: one supplier registration guide plus one issuing/invoicing guide per regime (split established in #498), optionally extended with receiving, reporting, or status guides. Guides are tutorials — the paired `apps/` page is the catalogue/reference. Reference implementations, newest first: `guides/sa-zatca-*.mdx`, `guides/fr-pa-*.mdx` (large families), and the canonical two-page shape in `guides/co-dian-registration.mdx` + `guides/co-dian-invoicing.mdx` (also `pt-at`, `pl-ksef`, `gr-iapr`, `br-dfe`). Don't copy the older Spain pages (`es-verifactu*`) — they predate the current pattern.
 
 ## File naming
 
 Flat files in `guides/`, slug `<iso2>-<regime>[-<task>].mdx`:
 
-- Issuing guide: bare `<iso2>-<regime>.mdx` (`co-dian.mdx`, `pl-ksef.mdx`) — or explicit task when the family has several flows (`mx-sat-issuing.mdx`, `it-sdi-sending.mdx`, `fr-pa-invoicing.mdx`, `sa-zatca-clearance-reporting.mdx`).
+- Issuing guide: bare `<iso2>-<regime>.mdx` (`pt-at.mdx`, `pl-ksef.mdx`) — or explicit task when the family has several flows (`co-dian-invoicing.mdx`, `mx-sat-issuing.mdx`, `it-sdi-invoicing.mdx`, `fr-pa-invoicing.mdx`, `sa-zatca-clearance-reporting.mdx`).
 - Supplier guide: `<iso2>-<regime>-supplier.mdx` (or `-registration` in the newest families: `fr-pa-registration.mdx`, `sa-zatca-registration.mdx`).
 - Other tasks: `-receiving`, `-reporting`, `-status`, `-lookup`.
 - Family hub: when a family has ≥3 pages, the bare slug becomes an overview page (`fr-pa.mdx`, sidebarTitle "Overview") with one horizontal `<Card>` per child guide.
 - Peppol-only countries get a single page: `<iso2>-peppol.mdx` (`be-peppol.mdx`, `no-peppol.mdx`).
 
-Don't copy the outliers `ar-arca-suppliers.mdx` (plural) or `de-ubl.mdx` (format name as regime).
+Don't copy the outlier `ar-arca-suppliers.mdx` (plural).
 
 ## Frontmatter
 
@@ -44,6 +44,7 @@ description: Issue invoices and credit notes in Colombia through the DIAN.
 [sandbox/live table]
 ## Prerequisites       <- bullets; FIRST bullet is always the registered supplier + link
 ## Setup               <- <Info> handoff to supplier guide, then <Steps>, one <Step> per workflow to create
+[<Prompt />]          <- optional agent prompt (CLAUDE.md § Agent-facing files); reference: guides/es-verifactu.mdx
 ## Running             <- (or "## Send an invoice") upload entry → run job, with API links
 ### <sub-flows>        <- Cancel a document, Import received invoices, …
 [## Example invoices]  <- <ExampleAccordion />
@@ -70,7 +71,7 @@ No "Next steps" section, no `<CardGroup>` — the FAQ + resources + community ca
 
 Stock idioms:
 
-- Companion link in the intro: `For onboarding suppliers with the DIAN and Plemsi, see the companion guide: [Colombia: Supplier registration](/guides/co-dian-supplier).`
+- Companion link in the intro: `For onboarding suppliers, see the companion guide: [Supplier registration in Colombia](/guides/co-dian-registration).`
 - Sandbox/live table right after the intro, with a literal `-` first header cell:
 
   ```mdx
@@ -111,7 +112,7 @@ Differences vs the issuing guide:
 - Imports `/snippets/parties/<cc>/supplier.mdx` (or a party accordion), not invoice examples.
 - FAQ composer is `guide-<regime>-supplier.mdx`.
 - Registration wizard walkthroughs are `<Steps>` with one `<Frame>` screenshot per screen.
-- Closing handoff: `At this point, you're ready to start sending invoices on behalf of the supplier. Head over to the [DIAN issuing invoices guide](/guides/co-dian) to continue.`
+- Closing handoff: `At this point, you're ready to start sending invoices on behalf of the supplier. Head over to the [Invoicing in Colombia guide](/guides/co-dian-invoicing) to continue.`
 
 ## The workflow block (most repeated shape)
 
@@ -140,29 +141,28 @@ Every workflow a guide asks the reader to create uses this Card + Tabs pair:
 
 ## Snippet wiring
 
-Import block right after frontmatter — plain snippet imports first, then the component, then workflow data exports (`guides/es-verifactu.mdx:8-18` shape):
+Import block right after frontmatter — workflow snippets (default and named export from the same file) and plain snippet imports first, then the component (`guides/es-verifactu.mdx:8-18` shape):
 
 ```mdx
-import WorkflowExample from '/snippets/workflows/co/dian-invoice.mdx';
+import WorkflowExample, { coSendInvoiceWorkflow } from '/snippets/workflows/co/send-invoice.mdx';
 import ExampleAccordion from '/snippets/invoices/co/accordion.mdx';
 import Supplier from '/snippets/parties/co/supplier.mdx';
 import ColombiaResources from '/snippets/tables/colombia-resources.mdx';
 import FAQ from '/snippets/faqs/co/composers/guide-dian-invoicing.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
-import { coDianInvoiceWorkflow } from '/snippets/workflows/co/dian-invoice-data.mdx';
 ```
 
 Naming: FAQ composer → always `FAQ`; resources table → `<Country>Resources`; example accordion → `ExampleAccordion`; workflow JSON snippet → descriptive PascalCase (`SendInvoiceWorkflow`, `RegisterWorkflow`). Country-prefix component names when a page composes several countries.
 
-### Workflow snippet pairs
+### Workflow snippets
 
-Each workflow lives as a **pair** under `snippets/workflows/<cc>/`:
+Each workflow lives in **one combined file**, `snippets/workflows/<cc>/<name>.mdx`:
 
-- `<name>.mdx` — frontmatter (`title`, `description`, `countryCode`, `appId`, `schema`) + one fenced ` ```json ` block. Rendered in the Code tab.
-- `<name>-data.mdx` — **only** `export const <export>Workflow = {…};`, nothing else. No frontmatter, no markdown — mixing content compiles to an `undefined` stub on a cold build and silently kills the section (warm `mint dev` masks it).
-- Export name = globally unique camelCase of `<dir>-<basename>` + `Workflow`: `co/dian-invoice-data.mdx` ⇒ `coDianInvoiceWorkflow`; acronyms camelCased (`Nfse`, not `NFSe`). Never `workflow`.
+- `export const <export>Workflow = {…}` followed by one fenced ` ```json ` block with the same JSON. The default import renders the code view; the named export feeds `<WorkflowDiagram>`.
+- Most files are **generated**: [invopop/console](https://github.com/invopop/console) syncs them from its `templates/workflows/*.json`. Change the console template and let the sync PR update the snippet; hand-edits get overwritten. Docs-only workflows are maintained by hand, keeping the export and the fence in sync.
+- Export name = globally unique camelCase of `<dir>-<basename>` + `Workflow`: `pt/at-issue-invoice.mdx` ⇒ `ptAtIssueInvoiceWorkflow`; collapse a leading slug word that repeats the directory (`it/italy-send-invoice.mdx` ⇒ `itSendInvoiceWorkflow`); acronyms camelCased (`Nfse`, not `NFSe`). Never `workflow`.
 - Import without aliasing — `{ x as y }` double-declares in Mintlify's inlining.
-- **When updating the JSON, paste it into both files** — they must stay in sync.
+- If a workflow section renders empty on a fresh deploy, suspect the export compiling to an `undefined` stub first (fixed as of Mintlify CLI 4.2.x).
 - If the workflow uses an app new to `<WorkflowDiagram>`, add its provider key to `providerIcons` in `snippets/components/workflow.jsx` (longest-prefix match; static `className` literals only).
 
 ### Invoice / party examples
@@ -204,8 +204,8 @@ Guides live in the Guides tab under the `Countries` group, one flag-icon group p
   "group": "Colombia",
   "icon": "https://assets.invopop.com/flags/co.svg",
   "pages": [
-    "/guides/co-dian-supplier",
-    "/guides/co-dian"
+    "/guides/co-dian-registration",
+    "/guides/co-dian-invoicing"
   ]
 }
 ```
@@ -223,7 +223,7 @@ Root-relative page slugs, never file paths. Compliance/FAQ/timelines use the **f
 ## Checklist: adding a new country/regime
 
 1. Create the guide pair: `guides/<iso2>-<regime>-supplier.mdx` + `guides/<iso2>-<regime>.mdx` (plus receiving/reporting if the regime has those flows).
-2. Author workflow snippet pairs under `snippets/workflows/<cc>/` (both files each, unique exports).
+2. Add the workflow snippets under `snippets/workflows/<cc>/` (one combined file each, unique exports; generated from the console templates where they exist).
 3. Author GOBL examples: `snippets/parties/<cc>/{supplier,customer}.mdx`, `snippets/invoices/<cc>/*.min.mdx` + `accordion.mdx`, run `./gobl-build.sh`.
 4. Create FAQ leaves + `guide-<regime>-invoicing.mdx` / `guide-<regime>-supplier.mdx` composers per `skills/manage-faqs/SKILL.md`; update its manifest and registry.
 5. Create or update `snippets/tables/<country>-resources.mdx` (Guides row).

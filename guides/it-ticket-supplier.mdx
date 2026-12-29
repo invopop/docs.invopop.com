@@ -4,13 +4,12 @@ sidebarTitle: "Supplier registration"
 description: Register suppliers to issue smart receipts in Italy using the Italian Smart Receipts app.
 ---
 
-import PostRegistrationFlow from '/snippets/workflows/it/sdi-post-registration-flow.mdx';
-import TicketRegisterSupplier from '/snippets/workflows/it/ticket-register-supplier.mdx';
+import PostRegistrationFlow, { itSdiPostRegistrationFlowWorkflow } from '/snippets/workflows/it/sdi-post-registration-flow.mdx';
+import TicketRegisterSupplier, { itTicketRegisterSupplierWorkflow } from '/snippets/workflows/it/ticket-register-supplier.mdx';
+import TicketUnregisterSupplier, { itTicketUnregisterSupplierWorkflow } from '/snippets/workflows/it/ticket-unregister-supplier.mdx';
 import ItalyResources from '/snippets/tables/italy-resources.mdx';
 import FAQ from '/snippets/faqs/it/composers/guide-ticket-supplier.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
-import { itSdiPostRegistrationFlowWorkflow } from '/snippets/workflows/it/sdi-post-registration-flow-data.mdx';
-import { itTicketRegisterSupplierWorkflow } from '/snippets/workflows/it/ticket-register-supplier-data.mdx';
 
 ## Introduction
 
@@ -48,7 +47,7 @@ Follow these steps in the [Invopop Console](https://console.invopop.com).
 <Step title="Create Supplier post-registration workflow">
 
 
-<Card iconType="duotone" title="Smart Receipts supplier post-registration workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=ticket-post-registration" horizontal>
+<Card iconType="duotone" title="Smart Receipts supplier post-registration workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=it-ticket-post-registration" horizontal>
   Add to my workspace →
 </Card>
 <Tabs>
@@ -81,7 +80,7 @@ Click the **Save** button.
 <Step title="Configure the supplier registration workflow">
 
 
-<Card iconType="duotone" title="Smart receipts supplier registration workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=ticket-register-supplier" horizontal>
+<Card iconType="duotone" title="Smart receipts supplier registration workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=it-ticket-register-supplier" horizontal>
   Add to my workspace →
 </Card>
 <Tabs>
@@ -174,11 +173,13 @@ We will update the supplier with the provided _codice fiscale_ for future use bu
   These credentials will expire every 90 days. You must first update your credentials on the official AdE web portal, then enter these new credentials in our registration form. You can use the same registration link to update your credentials.
 </Warning>
 
+If the credentials expire before they're renewed, the supplier's next receipt, refund or void fails: the step ends `KO` with the fault code `invalid-credentials` ("Please update the credentials for the supplier"). The code appears in the [job's faults](/api-ref/transform/jobs/fetch-a-job#response-faults) and in the `faults` of a [webhook](/guides/webhooks) step in the workflow's error flow. Invopop doesn't warn before the 90 days are up, so track the renewal date on your side, and use that fault code to prompt the supplier to renew through the same registration link. Sandbox doesn't check credentials, so this case can only happen in live.
+
 At this point, you're ready to start issuing receipts on behalf of the supplier. Head over to the [Smart Receipts issuing guide](/guides/it-ticket) to continue.
 
 ## Register a supplier via the API
 
-The whole registration process can also be completed programmatically. This is useful in [white-label](/guides/white-label) setups where you want to collect the supplier's credentials inside your own product instead of sharing Invopop's hosted form.
+The whole registration process can also be completed programmatically. This is useful in [white-label](/workspace/white-label) setups where you want to collect the supplier's credentials inside your own product instead of sharing Invopop's hosted form.
 
 <Steps>
   <Step title="Upload the supplier">
@@ -211,17 +212,42 @@ The whole registration process can also be completed programmatically. This is u
 
     | Field | Required | Description |
     | --- | --- | --- |
-    | `fiscal_id` | Yes | The supplier's Partita IVA, without the `IT` country prefix. |
+    | `fiscal_id` | Yes | The supplier's Partita IVA, without the `IT` country prefix. It must match the Partita IVA the supplier was registered with, or the request is rejected. |
     | `codice_fiscale` | Yes | The supplier's _codice fiscale_. It will be stored in the supplier party for future use. |
     | `password` | Yes | The supplier's AdE portal password. |
     | `pin` | Yes | The supplier's AdE portal PIN. |
     | `email` | No | Email address to receive AdE notifications. Updates the supplier party if changed. |
 
-    A `200` response means the registration is complete and the post-registration workflow configured in the app will be launched. Errors are returned as `{"error": "<message>"}` with a `400` status for client errors (invalid or expired link, missing fields) or `500` for server errors.
+    A `200` response means the registration is complete and the post-registration workflow configured in the app will be launched. Errors are returned as `{"error": "<message>"}`, and the message says what went wrong:
+
+    - A `400` response means the request can't be accepted as sent: the link is invalid or expired, a required field is missing, the `fiscal_id` doesn't match the supplier's Partita IVA (the message shows both values), the supplier was unregistered after the link was created, or our local partner rejected the _codice fiscale_, password or PIN. If the supplier was unregistered, run the registration workflow again and use the new link.
+    - A `500` response means the request failed on our side or our local partner's, and can be retried. If the message says the credentials were saved but the follow-up workflow couldn't be started, submit the same request again.
+
+    While the supplier is registered, the outcome of each submission is recorded on their silo entry, in the `meta` row where the `key` is `registration-attempt`. You can check it in the Console or by [fetching the silo entry](/api-ref/silo/entries/fetch-an-entry).
 
     The same endpoint can be called again with the same link to update the supplier's credentials when they expire.
   </Step>
 </Steps>
+
+## Unregister a supplier
+
+Unregistering a supplier revokes their receipt issuing privileges. You might need to unregister a supplier because they are no longer your client or because of a change in their Partita IVA. Unregistering disables receipt issuance for the supplier with our local partner and removes the registration link and _codice fiscale_ stored with the supplier. To do so, use the following workflow template:
+
+<Card title="Smart Receipts unregister supplier" icon="code-branch" iconType="duotone" href="https://console.invopop.com/redirect/workflows/new?template=it-ticket-unregister-supplier" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={itTicketUnregisterSupplierWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Party workflow](https://console.invopop.com/redirect/workflows/new?template=empty-party) code view.
+
+    <TicketUnregisterSupplier />
+  </Tab>
+</Tabs>
+
+Run the workflow on the supplier's silo entry, the same one you registered earlier. On success, the entry moves to the `Void` state. If the supplier was never registered, the step is skipped without error. To issue receipts for the supplier again, run the [registration workflow](#register-a-supplier) and submit their AdE credentials once more.
 
 ## FAQ
 

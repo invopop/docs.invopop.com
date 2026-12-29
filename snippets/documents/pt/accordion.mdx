@@ -20,6 +20,14 @@ import CashVATReceiptMin from '/snippets/payments/pt/cash-vat.min.mdx';
 import CashVATReceipt from '/snippets/payments/pt/cash-vat.mdx';
 import SimplifiedInvoiceMin from '/snippets/invoices/pt/at-simplified.min.mdx';
 import SimplifiedInvoice from '/snippets/invoices/pt/at-simplified.mdx';
+import WorkDocumentMin from '/snippets/invoices/pt/at-work-document.min.mdx';
+import WorkDocument from '/snippets/invoices/pt/at-work-document.mdx';
+import InvoiceReceiptMin from '/snippets/invoices/pt/at-invoice-receipt.min.mdx';
+import InvoiceReceipt from '/snippets/invoices/pt/at-invoice-receipt.mdx';
+import SimplifiedInvoiceReceiptMin from '/snippets/invoices/pt/at-invoice-receipt-simplified.min.mdx';
+import SimplifiedInvoiceReceipt from '/snippets/invoices/pt/at-invoice-receipt-simplified.mdx';
+import ProformaMin from '/snippets/invoices/pt/at-proforma.min.mdx';
+import Proforma from '/snippets/invoices/pt/at-proforma.mdx';
 
 <AccordionGroup>
 	<Accordion title="AT B2B invoice">
@@ -81,12 +89,76 @@ import SimplifiedInvoice from '/snippets/invoices/pt/at-simplified.mdx';
 
 		- the document carries the `simplified` tag (`$tags: ["simplified"]`) and omits the `customer` entirely,
 		- the [`pt-saft-v1`](https://docs.gobl.org/addons/pt-saft-v1) addon reacts to the tag by setting the [`pt-saft-invoice-type`](https://docs.gobl.org/addons/pt-saft-v1#invoice-type) extension to `FS` (Fatura Simplificada), and the `series` follows the matching `FS ` prefix convention,
-		- if the document also records full payment (for example, a 100% advance), the addon derives the type `FR` (Fatura-Recibo) instead, and the series must then use the `FR ` prefix, and,
+		- if the document also records full payment (for example, a 100% advance), the addon derives the type `FR` (Fatura-Recibo) instead, and the series must then use the `FR ` prefix; see the [AT invoice-receipt](#at-invoice-receipt-fatura-recibo) example below, and,
 		- as with the other examples, totals and tax breakdowns are calculated automatically when running `gobl build` or uploading.
 
 		<CodeGroup>
 			<SimplifiedInvoiceMin />
 			<SimplifiedInvoice />
+		</CodeGroup>
+	</Accordion>
+
+	<Accordion title="AT work document">
+
+		In this example, we're issuing a work document (_documento de conferência_): a non-fiscal document presented to a customer for checking goods or services before the final invoice.
+
+		Notice:
+
+		- work documents use the [`bill/order`](https://docs.gobl.org/draft-0/bill/order) schema rather than `bill/invoice`, and are reported to the AT under SAF-T's `WorkingDocuments` table,
+		- the [`pt-saft-work-type`](https://docs.gobl.org/addons/pt-saft-v1#document-type) extension is set explicitly to `OU` (_Outros_); unlike `NE` and `OR`, which the addon derives from the `purchase` and `quote` order types, `OU` has no order type of its own and must be declared,
+		- the `series` follows the `OU ` prefix convention and must be registered through the Supplier Portal, exactly as an invoice series is,
+		- when running `gobl build`, or uploading the document, the [`pt-saft-source`](https://docs.gobl.org/addons/pt-saft-v1#document-source) extension defaults to `P` (_produced_), totals and tax breakdowns are calculated, and the [`pt-saft-product-type`](https://docs.gobl.org/addons/pt-saft-v1#product-type) extension is derived per line, and,
+		- to close the loop once the document is invoiced, set the invoice line's `order` field to the work document's number (for example `OU SERIES-A/1`); Invopop then marks it as billed in the SAF-T record.
+
+		Proformas (`PF`) are also work documents, but are built on `bill/invoice` rather than `bill/order`. See the next example.
+
+		<CodeGroup>
+			<WorkDocumentMin />
+			<WorkDocument />
+		</CodeGroup>
+	</Accordion>
+
+	<Accordion title="AT invoice-receipt (Fatura-Recibo)">
+
+		In these examples, we're issuing an invoice-receipt (_Fatura-Recibo_): an invoice that is fully paid at the moment it is issued. The `payment.advances` entries cover the full document total, so the built document ends up with `totals.due` at `0.00`. The first example is a standard invoice with an identified customer; the second is the simplified (retail) variant.
+
+		Notice:
+
+		- the `series` must use the `FR ` prefix (for example `FR SERIES-A`). Sending a fully paid invoice on an `FT` or `FS` series fails with `series format must be valid`; see [Series management → Naming](/guides/pt-at-supplier#naming),
+		- each entry in `payment.advances` is one payment. List several to record a mix of payment methods — here a card deposit followed by cash at checkout — and each one is shown on the PDF with its date, `description`, and amount. The PDF does not print the method itself, so name it in the `description` (for example `Card deposit`),
+		- when running `gobl build`, or uploading the file, the [`pt-saft-v1`](https://docs.gobl.org/addons/pt-saft-v1) addon sets the [`pt-saft-invoice-type`](https://docs.gobl.org/addons/pt-saft-v1#invoice-type) extension to `FR` automatically once the advances cover the total, and sets the [`pt-saft-payment-means`](https://docs.gobl.org/addons/pt-saft-v1#payment-means) extension on each advance from its `key` (`card` → `CC`, `cash` → `NU`), and,
+		- the simplified variant only differs by the `simplified` tag (`$tags: ["simplified"]`) and the missing `customer`; the `payment.advances` block is identical, and the series still uses the `FR ` prefix rather than `FS `.
+
+		**Standard invoice-receipt** (with customer):
+
+		<CodeGroup>
+			<InvoiceReceiptMin />
+			<InvoiceReceipt />
+		</CodeGroup>
+
+		**Simplified invoice-receipt** (no customer):
+
+		<CodeGroup>
+			<SimplifiedInvoiceReceiptMin />
+			<SimplifiedInvoiceReceipt />
+		</CodeGroup>
+	</Accordion>
+
+	<Accordion title="AT proforma invoice">
+
+		In this example, we're issuing a proforma (_pró-forma_): a non-fiscal document sent to a customer to request payment in advance of the final invoice.
+
+		Notice:
+
+		- proformas are built on the [`bill/invoice`](https://docs.gobl.org/draft-0/bill/invoice) schema rather than `bill/order`, since they mirror the invoice they anticipate; they are still reported to the AT under SAF-T's `WorkingDocuments` table and not `SalesInvoices`,
+		- the [`pt-saft-work-type`](https://docs.gobl.org/addons/pt-saft-v1#document-type) extension is derived from the addon from `type: proforma`, 
+		- `type: proforma` is the only thing separating this from an ordinary invoice; drop it and the addon normalises the document to a standard invoice with [`pt-saft-invoice-type`](https://docs.gobl.org/addons/pt-saft-v1#invoice-type) `FT` instead,
+		- the `series` follows the `PF ` prefix convention and must be registered through the Supplier Portal, exactly as an invoice series is, and,
+		- a proforma settles no VAT: issue the corresponding `FT` invoice when the customer pays.
+
+		<CodeGroup>
+			<ProformaMin />
+			<Proforma />
 		</CodeGroup>
 	</Accordion>
 
@@ -134,7 +206,7 @@ import SimplifiedInvoice from '/snippets/invoices/pt/at-simplified.mdx';
 
 		- the document `type` is set to `waybill`, which the [`pt-saft-v1`](https://docs.gobl.org/addons/pt-saft-v1) addon normalizes to the [`pt-saft-movement-type`](https://docs.gobl.org/addons/pt-saft-v1#movement-type) extension `GT` (Guia de Transporte),
 		- the `series` follows the `GT ` prefix convention required by the AT and must be registered through the Supplier Portal, and,
-		- the `customer` field is omitted: when no customer is provided on a `GT`, the SAF-T submission auto-fills the AT-prescribed generic entry _Consumidor final_ with NIF `999999990` and address _Desconhecido_.
+		- the `customer` field is omitted: when no customer is provided on a `GT`, the SAF-T submission automatically uses the AT-prescribed generic final consumer entry.
 
 		<CodeGroup>
 			<WaybillGlobalMin />

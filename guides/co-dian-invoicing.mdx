@@ -1,0 +1,215 @@
+---
+title: "Invoicing in Colombia"
+sidebarTitle: "Issuing invoices"
+description: Issue invoices, credit notes, and debit notes in Colombia through the DIAN.
+---
+
+import SendWorkflow from '/snippets/workflows/co/send-invoice.mdx';
+import ExampleAccordion from '/snippets/invoices/co/accordion.mdx';
+import ColombiaResources from '/snippets/tables/colombia-resources.mdx';
+import FAQ from '/snippets/faqs/co/composers/guide-dian-invoicing.mdx';
+import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
+import { coSendInvoiceWorkflow } from '/snippets/workflows/co/send-invoice.mdx';
+
+## Introduction
+
+The [DIAN](https://www.dian.gov.co/) in Colombia stands for _Dirección de Impuestos y Aduanas Nacionales_ (National Directorate of Taxes and Customs). It is the government agency responsible for managing and overseeing tax collection, customs operations, and facilitating international trade.
+
+Electronic invoicing in Colombia is mandatory and operates on a real-time clearance model whereby every invoice must receive a unique identifier called a CUFE (_Código Único de Factura Electrónica_) issued by the DIAN; credit and debit notes receive the equivalent CUDE.
+
+Invopop has partnered with [Alegra](https://www.alegra.com), an authorized technology provider for DIAN electronic invoicing, to issue documents in Colombia. This guide walks you through setting up the workflow that issues [GOBL](https://docs.gobl.org) documents through the DIAN. For onboarding suppliers, see the companion guide: [Supplier registration in Colombia](/guides/co-dian-registration).
+
+
+| - | Sandbox | Live |
+|---|---|---|
+| **Supplier** | Only Alegra's test NIT (`9005590882`) | Registered supplier required |
+| **Series** | `SETP` with codes `990000000`–`995000000` (shared range) | Series from the supplier's DIAN numbering resolutions |
+
+Please refer to the docs of the [GOBL Colombia tax regime](https://docs.gobl.org/regimes/co) and the [DIAN add-on](https://docs.gobl.org/addons/co-dian-v2) to learn about the specifics of Colombian GOBL documents.
+
+## Prerequisites
+
+In order to complete this guide, you will need:
+
+- **A registered supplier**: follow the [supplier registration guide](/guides/co-dian-registration) to create the supplier's Alegra account and complete the DIAN enablement before issuing.
+- Customer details for B2B transactions, including name, NIT or international ID, and address, plus the DIAN municipality code for customers identified by a Colombian NIT (see [When is the municipality code required?](#when-is-the-municipality-code-required)).
+- Line and item details, including quantity, price, description, and taxes to apply. Colombia can be complicated, as a single invoice may need to apply up to three different value added and retained taxes.
+
+## Document types
+
+The same workflow handles all three DIAN document types:
+
+| Type | DIAN identifier | Requirements |
+|---|---|---|
+| `standard` invoice | CUFE | Series and code within an active numbering resolution |
+| `credit-note` | CUDE | References the corrected invoice in `preceding`; the correction concept comes from the [`co-dian-credit-code`](https://docs.gobl.org/addons/co-dian-v2) extension. When the preceding entry carries no `dian-cude` stamp, the note is cleared as a _nota crédito sin referencia_ |
+| `debit-note` | CUDE | Every `preceding` entry must carry the `dian-cude` stamp of the original invoice; the concept comes from the `co-dian-debit-code` extension |
+
+Cleared invoices can't be cancelled or edited; correct them with a credit or debit note. Only invoices need a numbering resolution, so notes can use any series.
+
+## Setup
+
+<Info>
+  The supplier must already be registered and enabled with the DIAN. This is covered in the [supplier registration guide](/guides/co-dian-registration).
+</Info>
+
+<Steps>
+  <Step title="Create the send workflow">
+    <Card iconType="duotone" title="Colombia send invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=co-send-invoice" horizontal>
+      Add to my workspace →
+    </Card>
+    <Tabs>
+      <Tab title="Workflow">
+        <WorkflowDiagram workflow={coSendInvoiceWorkflow} />
+      </Tab>
+      <Tab title="Code">
+        Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+
+        <SendWorkflow />
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+<Note>
+  The **Add sequential code** step uses a dynamic sequence: each document `series` gets its own counter, starting at `1`. Invoice codes must fall within the series' numbering resolution, so if the authorized range starts elsewhere (the sandbox `SETP` range starts at `990000000`), create a [series](/console/series) with a matching start number and select it in the step instead.
+</Note>
+
+Setup is complete. You can now use the workflow you created to issue invoices, credit notes, and debit notes in Colombia.
+
+## Send an invoice
+
+Upload the invoice as a silo entry and run the workflow on it, either from the [Invopop Console](https://console.invopop.com) or via the API.
+
+<Info>
+  The recommended approach for running jobs is to perform two steps: first upload the document to the [silo](/api-ref/silo/entries/create-an-entry-put), then [create a job](/api-ref/transform/jobs/create-a-job-post).
+</Info>
+
+On success, the workflow:
+
+- adds the `dian-cude` stamp to the envelope, holding the CUFE (invoices) or CUDE (credit and debit notes),
+- adds the `dian-qr` stamp with the DIAN QR code content, used by the PDF step to render a compliant invoice,
+- adds the `dian-resolution` stamp with the numbering resolution (invoices only) and the `email-subject` stamp with the subject the DIAN expects on the email notification, and,
+- attaches the signed DIAN XML (AttachedDocument) to the entry as a file.
+
+While the DIAN hasn't responded, the job stays queued and is checked again every 15 minutes. If the DIAN rejects the document, the job fails with the DIAN's error details.
+
+### Validation notes
+
+Before sending, the document is validated against the [DIAN add-on](https://docs.gobl.org/addons/co-dian-v2) rules plus a few DIAN transmission requirements:
+
+- The issue date must be the current date in Colombia: the DIAN rejects back-dated documents.
+- The `code` must contain digits only; letters belong in the `series`.
+- For invoices, the series must match one of the supplier's numbering resolutions, and the code must be within the authorized range and validity dates. Resolutions are refreshed from the DIAN automatically once the range is [linked to Alegra](/guides/co-dian-registration#numbering-resolutions).
+- Every tax combo must include a percent; you can set percents explicitly or use one of the supported rates of the [GOBL Colombia tax regime](https://docs.gobl.org/regimes/co).
+- All line items must have a price greater than zero, and due dates cannot be earlier than the issue date.
+- Totals rounding (`totals.rounding`) isn't supported.
+- Amounts in other currencies are converted to COP automatically. Invoices in a currency other than COP must include `exchange_rates` with a rate to COP, or the conversion fails.
+
+### When is the municipality code required?
+
+The [`co-dian-municipality`](https://docs.gobl.org/addons/co-dian-v2#municipality-codes) extension in a party's `ext` identifies its municipality. Whether a party needs it depends on how it's identified:
+
+| Party | Municipality code |
+|---|---|
+| Colombian supplier | Required |
+| Customer identified by a Colombian NIT (`tax_id.country` is `CO` and `tax_id.code` is set) | Required |
+| Foreign customer (`tax_id.country` other than `CO`) | Not required |
+| `simplified` B2C invoice with no customer | Not required |
+| `simplified` B2C customer identified only by an identity, such as a cédula (`co-dian-citizen-id`), with no `tax_id` | Not required |
+
+- The value is the 5-digit DIAN municipality code (DIVIPOLA), such as `11001` for Bogotá or `05001` for Medellín, not the 6-digit postal code. See the [DIAN list of municipality codes](https://www.dian.gov.co/atencionciudadano/formulariosinstructivos/Formularios/2007/Codigos_municipios_2007.pdf).
+- When a required code is missing, the GOBL build fails with `extension 'co-dian-municipality' is required` on `$.supplier.ext` or `$.customer.ext`, so the invoice never reaches the DIAN.
+- Invopop can't derive the code from the NIT, so collect it with the rest of your customer data for each Colombian business customer, for example in your customer form. Foreign and consumer customers don't need the field.
+
+### Transmitting invoices issued during a contingency
+
+The DIAN defines what to do when invoices can't be issued electronically in [Resolución 000165 de 2023](https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0165_2023.htm). The required action depends on where the outage is:
+
+| Outage | DIAN type | What to do |
+|---|---|---|
+| The DIAN's validation service is unavailable | 04 | Nothing: Invopop manages it. Keep sending invoices as usual; jobs stay queued until the DIAN responds. |
+| The supplier's systems or Invopop can't issue invoices | 03 | Issue invoices on paper and transmit them once back online, as described below. |
+
+#### While offline: issue on paper
+
+During the outage, invoices are issued by hand or printed from any other system (_facturas de talonario o de papel_). These paper invoices:
+
+- Must be numbered from a [contingency range](/guides/co-dian-registration#contingency-range), which the supplier needs to request from the DIAN ahead of time.
+- Can only be issued while the outage lasts, and are valid support for the sale for both the supplier and the customer.
+
+#### Once back online: transmit the invoices
+
+Within 48 hours of the outage ending, each paper invoice must be captured and sent to the DIAN through Invopop.
+
+<Warning>
+  Before sending, the supplier's [contingency resolution](/guides/co-dian-registration#contingency-range) must be [uploaded to Invopop](/api-ref/apps/gov-co/resolutions-upload). Invopop rejects contingency invoices without one, and in production the DIAN rejects those whose number isn't within it.
+</Warning>
+
+1. **Create a GOBL invoice replicating the paper invoice**, with the same customer, lines, and taxes, and with these specifics:
+
+   - The `series` and `code` are the paper invoice's contingency prefix and number.
+   - The `issue_date` is the date the paper invoice was issued.
+   - The [`co-dian-invoice-type`](https://docs.gobl.org/addons/co-dian-v2) extension in `tax.ext` is set to `03`.
+
+   ```json
+   {
+     "$schema": "https://gobl.org/draft-0/bill/invoice",
+     "$regime": "CO",
+     "$addons": ["co-dian-v2"],
+     "series": "CONT",
+     "code": "1001",
+     "issue_date": "2026-10-22",
+     "tax": {
+       "ext": {
+         "co-dian-invoice-type": "03"
+       }
+     }
+   }
+   ```
+
+   This partial example shows only the contingency-specific fields. Complete the document with the supplier, customer, and lines copied from the paper invoice.
+
+2. **Run your regular send workflow** on the document. It's sent to the DIAN as a type 03 invoice and gets the same stamps as a regular invoice, with a CUDE instead of a CUFE.
+
+Keep in mind:
+
+- Credit and debit notes have no contingency procedure: wait until the systems are back and issue them with your usual note series. They can correct a transmitted contingency invoice like any other invoice.
+- Outages on the DIAN's side (type 04 contingency) are handled by Invopop and need no changes to your documents.
+- In sandbox, upload a contingency resolution with any values first, such as prefix `CONT` and range `1`–`5000`. The DIAN test environment doesn't check contingency ranges, but Invopop still checks the invoice's code and date against the uploaded resolution.
+
+## Example invoices
+
+The following examples are of [GOBL](https://docs.gobl.org) documents you can copy and paste directly into the [Invopop Console](https://console.invopop.com) or store via the API as silo entries. Then, you must run the Colombia workflow created during setup.
+
+[GOBL Invoices](https://docs.gobl.org/draft-0/bill/invoice) sent to the DIAN require the following properties to perform the correct normalization and validation steps:
+
+- `$schema` to be set to `https://gobl.org/draft-0/bill/invoice`
+- `$addons` to include [`co-dian-v2`](https://docs.gobl.org/addons/co-dian-v2), so the document is validated with the DIAN rules
+- `supplier.tax_id.country` to be set to `CO`
+- `supplier.ext` to include the DIAN municipality code under the [`co-dian-municipality`](https://docs.gobl.org/addons/co-dian-v2) extension. Customers identified by a Colombian NIT need it too; foreign and `simplified` B2C customers don't. See [When is the municipality code required?](#when-is-the-municipality-code-required).
+
+<Info>
+  The examples are ready for the sandbox: they use Alegra's NIT `9005590882` and the `SETP` test series. Before sending, set the issue date to today and change the code to another one between `990000000` and `995000000`, since the range is shared.
+</Info>
+
+<ExampleAccordion />
+
+## FAQ
+
+<FAQ />
+
+More available in our [Colombia FAQ](/faq/colombia) section
+
+---
+
+<ColombiaResources />
+
+<Card title="Participate in our community"
+  icon="forumbee"
+  href="https://community.invopop.com"
+  arrow="true"
+  horizontal
+>
+  Ask and answer questions about invoicing in Colombia →
+</Card>

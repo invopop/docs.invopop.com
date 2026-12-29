@@ -5,14 +5,14 @@ icon: "https://assets.invopop.com/apps/peppol/icon.svg"
 description: "How to issue and receive electronic invoices through the global Peppol network"
 ---
 
-import PeppolSendWorkflow from '/snippets/workflows/peppol/send.mdx';
-import PeppolReceiveWorkflow from '/snippets/workflows/peppol/receive.mdx';
-import PeppolRegisterWorkflow from '/snippets/workflows/peppol/register.mdx';
-import PeppolUnregisterWorkflow from '/snippets/workflows/peppol/unregister.mdx';
+import PeppolSendWorkflow, { peppolSendWorkflow } from '/snippets/workflows/peppol/send.mdx';
+import PeppolReceiveWorkflow, { peppolReceiveWorkflow } from '/snippets/workflows/peppol/receive.mdx';
+import PeppolRegisterWorkflow, { peppolRegisterWorkflow } from '/snippets/workflows/peppol/register.mdx';
+import PeppolUnregisterWorkflow, { peppolUnregisterWorkflow } from '/snippets/workflows/peppol/unregister.mdx';
+import PeppolMigrateWorkflow, { peppolMigrateWorkflow } from '/snippets/workflows/peppol/migrate.mdx';
 import BEPeppolSupplier from '/snippets/parties/be/supplier.mdx';
 import ESPeppolSupplier from '/snippets/parties/es/supplier.mdx';
 import ITPeppolSupplier from '/snippets/parties/it/supplier.mdx';
-import FRPeppolSupplier from '/snippets/parties/fr/supplier.mdx';
 import DEPeppolSupplier from '/snippets/parties/de/supplier.mdx';
 import PeppolInvoiceExamples from '/snippets/invoices/peppol/accordion.mdx';
 import BelgiumInvoiceExamples from '/snippets/invoices/be/peppol-accordion.mdx';
@@ -20,10 +20,6 @@ import GermanyInvoiceExamples from '/snippets/invoices/de/peppol-accordion.mdx';
 import ItalyInvoiceExamples from '/snippets/invoices/it/peppol-accordion.mdx';
 import SpainInvoiceExamples from '/snippets/invoices/es/peppol-accordion.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
-import { peppolSendWorkflow } from '/snippets/workflows/peppol/send-data.mdx';
-import { peppolReceiveWorkflow } from '/snippets/workflows/peppol/receive-data.mdx';
-import { peppolRegisterWorkflow } from '/snippets/workflows/peppol/register-data.mdx';
-import { peppolUnregisterWorkflow } from '/snippets/workflows/peppol/unregister-data.mdx';
 
 
 ## Introduction
@@ -35,6 +31,7 @@ The Peppol network is particularly popular in:
 - Nordic countries (Norway, Finland)
 - Asia-Pacific region (Japan, Singapore, Malaysia, Australia, New Zealand)
 - Several EU countries for business-to-government invoicing (Germany, Italy, Croatia)
+- Belgium, where it has been mandatory for business-to-business invoicing since January 2026
 
 Invopop allows you to send and receive documents through the Peppol network using a single integration while continuing to work with our [GOBL](https://docs.gobl.org/introduction) format.
 
@@ -47,8 +44,12 @@ This guide walks you through the steps to register a company in Invopop and then
 | **Supplier approval** | Automatically approved | Invopop validates company identity and ownership (up to 72 hours) |
 | **Network** | Peppol Test Network | Peppol Production Network |
 
+<Prompt description="Have your agent send a first invoice over the Peppol test network." icon="paper-plane" actions={["copy", "cursor"]}>
+Read https://docs.invopop.com/guides/peppol.md and https://docs.invopop.com/llms.md. In my sandbox workspace, using the token in INVOPOP_TOKEN: check whether the Peppol app is enabled and tell me if it is not; register the supplier I give you by creating an org/party entry and running the registration workflow ID I provide; then create a bill/invoice entry for that supplier addressed to a customer on the Peppol test network, including the customer's Peppol participant identity as the guide describes, and run the issuance workflow ID I provide with wait=30. Report the entry state, the job's per-step statuses and faults, and the files attached. If the customer cannot be found on the network, use the participant lookup endpoint documented in the guide and explain what to fix.
+</Prompt>
+
 ## Setup
-Let's prepare your workspace to work with Peppol. We'll configure the Peppol app and create three [workflows](/guides/workflows):
+Let's prepare your workspace to work with Peppol. We'll configure the Peppol app and create three [workflows](/console/workflow-intro):
 
 - **Invoice issuance workflow**: Send invoices through the Peppol network
 - **Invoice reception workflow**: Receive invoices from the Peppol network
@@ -113,7 +114,7 @@ Within the [Console](https://console.invopop.com/), navigate to **Configuration*
 </Step>
 
 <Step title="Configure a Party registration workflow">
-This workflow onboards companies (Peppol participants) to Invopop before they can issue or receive invoices. If you're managing your own invoices only, you may use this workflow just once. However, if you're offering Peppol to your customers through Invopop ([white-label use case](/guides/white-label)), you'll run this workflow for each merchant you onboard.
+This workflow onboards companies (Peppol participants) to Invopop before they can issue or receive invoices. If you're managing your own invoices only, you may use this workflow just once. However, if you're offering Peppol to your customers through Invopop ([white-label use case](/workspace/white-label)), you'll run this workflow for each merchant you onboard.
 
 
 <Card iconType="duotone" title="Peppol supplier registration workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=peppol-register" horizontal>
@@ -148,6 +149,10 @@ To register a party:
 
 1. Upload it to the Silo with required company information
 2. Send it to the party registration workflow
+
+<Info>German suppliers register through the [Germany supplier registration](/guides/de-registration) workflow. It runs the Germany app's onboarding in place of the Peppol approval steps, then registers the supplier on Peppol.</Info>
+
+<Info>Australian suppliers register through the [Australia supplier registration](/guides/au-registration) workflow. It runs the Australia app's onboarding and ABN check in place of the Peppol approval steps, then registers the supplier on Peppol.</Info>
 
 #### Upload a party document
 
@@ -203,7 +208,29 @@ All fields are required for identity validation and proof of ownership verificat
 
 Click <kbd>Build</kbd> to validate the document, then <kbd>Save</kbd>.
 
+#### Configure the registration step
 
+The **Register party on Peppol** step decides what the party's capabilities in the Peppol network are. Choose one of two options:
+
+- **Send only**: the party can send documents through Invopop.
+- **Send and receive**: the party is published on the SMP for the document groups chosen by the mode below.
+
+For **Send and receive**, pick a `mode`:
+
+- **Automatic**: registers the document groups of the party's country, plus those its participant scheme requires.
+- **Manual**: you tick whole document groups in `doc_groups`. Billing groups come first (UBL invoices, UBL self-billing, CII invoices), followed by country groups (Australia and New Zealand invoices, Australia and New Zealand self-billing, France documents, France CDAR, Germany XRechnung, Germany ZUGFeRD). A French sender that needs lifecycle statuses must pick **France CDAR**.
+
+In automatic mode, the groups are picked as follows:
+
+| Matches | Document groups registered |
+|---|---|
+| Country BE, DK, FI, GR, HR, NL, NO, PL or DE | Peppol BIS UBL invoices, BIS UBL self-billing and BIS CII |
+| Country AU or NZ, or scheme `0151` | Australia and New Zealand invoices |
+| Country AU or NZ | Australia and New Zealand self-billing |
+| Country FR | France documents |
+| Scheme `0225` | France documents and France CDAR |
+| Scheme `9958` or `0204` | Germany XRechnung |
+| Scheme `9930` or `0246` | Germany ZUGFeRD |
 
 #### Send to the registration workflow
 
@@ -264,7 +291,7 @@ To migrate a participant into Invopop:
 
 1. Request a migration key for the participant from their current Peppol provider. This step happens outside Invopop — each provider has its own process for issuing migration keys.
 2. Pass the key as a `peppol-migration-key` argument when running the **Register party on Peppol** step:
-   - **From the Console**: run the registration workflow directly from the workflow editor or list (see [Running from the Console](/guides/workflows#running-from-the-console)) and add `peppol-migration-key` in the **Arguments** field of the run panel.
+   - **From the Console**: run the registration workflow directly from the workflow editor or list (see [Running from the Console](/console/workflow-run#running-from-the-console)) and add `peppol-migration-key` in the **Arguments** field of the run panel.
    - **Via the API**: include it in the `args` map when calling the [Create a Job](/api-ref/transform/jobs/create-a-job-post) endpoint:
 
 ```json
@@ -285,9 +312,38 @@ When `peppol-migration-key` is provided:
 - If the key is invalid or has expired, the job fails with a `migration key is not valid` error and no registration takes place.
 - If the key is valid, registration proceeds as usual.
 
-<Note>
-Invopop doesn't currently support the reverse direction — generating a migration key so a participant can move away to another provider.
-</Note>
+#### Migrating a participant to another provider
+
+If a party wants to move to another Peppol provider, Invopop can issue the migration key their new provider needs. The participant keeps receiving invoices through Invopop until the new provider completes the migration, so there is no gap in delivery.
+
+Use the following workflow template on the party's silo entry:
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={peppolMigrateWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    <PeppolMigrateWorkflow />
+  </Tab>
+</Tabs>
+
+1. **Start Peppol migration** asks the Peppol SML to prepare the participant for migration and stores the key in the entry's Meta tab, under `migration-key`:
+
+   ```json
+   {
+     "migration_key": "Ab12$%cdEF34!!"
+   }
+   ```
+
+   Read it from the Console or from the `meta` array returned by [Fetch an entry](/api-ref/silo/entries/fetch-an-entry), and pass it to the new provider. Running the step again while the key is still in the meta reuses it instead of issuing a new one.
+2. **Wait for Peppol migration** checks every hour whether the Peppol network now routes the participant to another provider's Access Point. The job stays queued until it does; once it does, Invopop removes the participant from its SMP and deletes the key from the meta.
+3. **Unregister supplier from Peppol** then closes the registration in Invopop, the same as the [unregister workflow](#unregistering-a-participant).
+
+Only parties registered to receive documents through Invopop can be migrated. The steps fail for a party registered for sending only, or for one whose Peppol inbox no longer matches the identity it was registered with.
+
+<Warning>
+Treat the migration key as a credential and share it only with the new provider. Migration keys don't expire and Invopop can't cancel one yet, so the wait step has no timeout: it keeps waiting until the new provider uses the key. While the key is pending, the participant can't be unregistered, so only start a migration once the party has agreed it with the new provider.
+</Warning>
 
 ### Sending invoices
 
@@ -329,6 +385,9 @@ When creating your invoice, ensure you add the `eu-en16931-v2017` addon to enabl
   The `payment: { "terms": {"detail": "..."}}` field is required for [EN16931](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467108950/EN+16931+compliance) (EU) invoices and should be filled in with due dates or payment terms.
 </Note>
 
+#### Validating the customer endpoint
+
+The Verify document can be sent action checks that a document can actually be delivered: both parties carry a Peppol inbox, the receiver is registered in the Peppol directory, and the receiver accepts the document type of the generated file.
 
 ### Receiving invoices
 
@@ -342,14 +401,8 @@ Please contact the [Invopop support team](mailto:support@invopop.com) if you hav
 
 <AccordionGroup>
 
-<Accordion title="What visibility do I need to have in my Peppol Party?">
-The visibility of your Peppol Party determines what documents you can send and receive.
-
-- `smp`: Only SMP, should be used for testing
-- `smp+sml`: SMP and SML, useful when you want to send documents but not receive them
-- `smp+sml+peppol`: SMP, SML, and Peppol Directory, recommended for both sending and receiving documents as you will be visible in the Peppol Directory
-
-In general, you should use the highest visibility available.
+<Accordion title="How do I register a party that only sends documents?">
+Set the **Register party on Peppol** step to **Send only** (`sending_only: true`). Nothing is published on the SMP, so the party can send but not receive, and the Peppol Directory option doesn't apply. For parties that also receive, use **Send and receive** and set `directory` to list them in the Peppol Directory. See [Configure the registration step](#configure-the-registration-step).
 
 </Accordion>
 

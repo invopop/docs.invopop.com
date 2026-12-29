@@ -6,10 +6,9 @@ description: Send and receive B2B invoices over Peppol with automatic PPF report
 
 import FranceResources from '/snippets/tables/france-resources.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
-import SendInvoiceWorkflow from '/snippets/workflows/fr/fr-pa-send-invoice.mdx';
-import ReceiveInvoiceWorkflow from '/snippets/workflows/fr/fr-pa-receive-invoice.mdx';
-import { frPaSendInvoiceWorkflow } from '/snippets/workflows/fr/fr-pa-send-invoice-data.mdx';
-import { frPaReceiveInvoiceWorkflow } from '/snippets/workflows/fr/fr-pa-receive-invoice-data.mdx';
+import SendInvoiceWorkflow, { frPaSendInvoiceWorkflow } from '/snippets/workflows/fr/pa-send-invoice.mdx';
+import ReceiveInvoiceWorkflow, { frPaReceiveInvoiceWorkflow } from '/snippets/workflows/fr/pa-receive-invoice.mdx';
+import PpfResponsesWorkflow, { frPaPpfResponsesWorkflow } from '/snippets/workflows/fr/pa-ppf-responses.mdx';
 import Flow2Accordion from '/snippets/invoices/fr/flow-2-accordion.mdx';
 import FAQ from '/snippets/faqs/fr/composers/guide-pa-invoicing.mdx';
 
@@ -19,9 +18,11 @@ This guide walks through how to implement e-invoicing obligations in France:
 
 * [Workflows](#workflows): sending and receiving workflows for French documents (payments, statuses and invoices).
 * [Sending](#sending): recording the invoice, generating the format, transmitting over Peppol, and forwarding the F1 copy to the PPF.
-* [Receiving](#receiving): detecting the inbound format, importing it into GOBL, and recording it against your registered party.
+* [Receiving](#receiving): detecting the inbound format, importing it into GOBL, and recording it against your registered party — or rejecting it with a `213`.
 * [Invoice formats](#invoice-formats): UBL, CII, and Factur-X and how to choose between them.
+* [Public sector](#public-sector-b2g-and-g2b): invoices to public entities travel over Chorus Pro instead of Peppol — see the [public sector guide](/guides/fr-pa-b2g).
 * [Self-billing](#self-billing): how *autofacturation* maps onto the same send and receive workflows using the `self-billed` tag.
+* [VAT-exempt invoices](#vat-exempt-invoices): why an invoice exempt under articles 261 to 261 E is recorded but never sent to the PPF.
 * [Reading submitted invoices](#reading-submitted-invoices): follow every sent and received invoice, and its PPF state, from the France dashboard.
 * [Example invoices](#example-invoices): minimal GOBL documents and their built versions, ready to paste into the GOBL builder.
 
@@ -31,11 +32,19 @@ These workflows are shared between invoice and [status documents](/guides/fr-pa-
 
 ### Sending
 
-The send workflow records the invoice for compliance, generates the chosen format, transmits it to the receiver’s PA over Peppol, and forwards the F1 copy to the PPF as the fifth corner.
+The send workflow records the invoice for compliance, generates the chosen format, transmits it to the receiver’s PA over Peppol, and forwards the F1 copy to the PPF. The mandatory `200` Déposée status is generated when the invoice is recorded and transmitted to the PPF together with the F1.
 
-The **PPF record document** step validates SIRENs and checks both parties against the Annuaire. Documents where either side is missing are rejected and should branch into the [reporting flow](/guides/fr-pa-reporting)  for non-regulated transactions.
+The **Record outgoing document for e-invoicing** step validates SIRENs. The party you send for must be registered with Invopop through the France app, and the counterparty is checked against the Annuaire. Documents where either side is missing are rejected and should branch into the [reporting flow](/guides/fr-pa-reporting)  for non-regulated transactions.
 
-<Card iconType="duotone" title="PPF send invoice" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-fr-pa-send-invoice" horizontal>
+It also sets aside invoices that fall outside the mandate — see [VAT-exempt invoices](#vat-exempt-invoices) below.
+
+The **Forward document to PPF** step transmits to the PPF the F1 copy of the invoice together with its `200` Déposée status, created when the invoice was recorded. When the step's **Deposited and not transmitted** toggle is enabled, the status carries the `NON_TRANSMISE` reason and reports a *déposée – non transmise* instead of the standard *déposée*. This should be used when the recipient has no active receiving address. Gate that branch on the Peppol [Validate endpoint](/guides/peppol#validating-the-customer-endpoint) action: when it returns `false`, the invoice can't be delivered over Peppol and the workflow should route into a forward step configured as not transmitted.
+
+For invoices, the **Forward document to PPF** step stays queued until the PPF has acknowledged both the F1 copy and the `200` status, and completes only once the PPF has accepted both. If the PPF rejects either, the step fails and the job's [faults](/api-ref/transform/jobs/fetch-a-job#response-faults) carry the PPF's reasons. A job that gets past this step, or a workflow state set after it, therefore tells you through the API that the invoice is on record with the PPF. The [E-Invoicing Flow 2](#reading-submitted-invoices) tab shows the same outcome per invoice.
+
+To let the send workflow finish without waiting for the PPF, configure a [PPF responses workflow](#ppf-responses-workflow) instead.
+
+<Card iconType="duotone" title="PPF send invoice" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-pa-send-invoice" horizontal>
   Add to my workspace →
 </Card>
 <Tabs>
@@ -47,13 +56,67 @@ The **PPF record document** step validates SIRENs and checks both parties agains
   </Tab>
 </Tabs>
 
+<Note>
+Both branches of the template, Peppol delivery and *déposée – non transmise*, end in the same **Set state** step, so a `completed` entry doesn't tell you whether the invoice was delivered to the buyer. To tell them apart in your system, replace that final step with a distinct state at the end of each branch (for example `sent` after **Send Peppol document** and `registered` after the not-transmitted forward), or add a [Send Webhook](/guides/webhooks) step to the `false` branch. The `NON_TRANSMISE` reason isn't exposed as an API field, and [states](/console/doc-states) are labels only: they have no impact on delivery or government validation.
+</Note>
+
+#### When a send fails
+
+What to do next depends on where the send stopped.
+
+| Where the send stops | What to do |
+|---|---|
+| **Record outgoing document for e-invoicing** step. For example, the buyer's SIREN or Peppol address isn't in the Annuaire, or your party isn't registered. | Nothing is recorded or sent, and there is no <Badge color="gray">213</Badge>. The job's [faults](/api-ref/transform/jobs/fetch-a-job#response-faults) carry the reasons. Fix the data on the same entry and run the workflow again. The invoice number stays free. |
+| **Forward document to PPF** step, or your [PPF responses workflow](#ppf-responses-workflow) with code `rejected`. The PPF rejects the F1 copy or the `200` status. | The invoice stays recorded. Fix the data and run the workflow again on the **same** entry. The record step clears the rejection, and the forward step sends again. A new entry with the same number is refused with "already recorded … re-record from that entry". |
+| After delivery. The buyer's platform returns a <Badge color="gray">213</Badge> *Rejetée*, or the buyer a <Badge color="red">210</Badge> *Refusée*. | The status arrives through your [receive workflow](#receiving). Reverse the invoice in your accounts with an internal credit note (*avoir interne*). It is never sent and creates no F1. Then issue a new invoice with a new number. |
+
+A PPF rejection of the invoice number itself is an exception. Examples are a duplicate number or a number that is too long. A re-run sends the same number again, so the PPF rejects it again. Contact support before you issue a new invoice.
+
+Once the PPF has accepted the invoice, a re-run is refused with "cannot re-record".
+
+**Fixing a signed entry:** remove its signatures before you correct it.
+
+* **Console:** open the entry, click **Edit**, remove the signatures, correct the document, then **Build** and **Save**. Then run the workflow. See [Editing documents](/console/doc-edit).
+* **API:** [update the entry](/api-ref/silo/entries/update-an-entry) with a `PATCH` that removes `sigs` and `head.stamps`. Then send the corrected document with `sign: true`. Then create a new job with the same `silo_entry_id`.
+
+#### PPF responses workflow
+
+By default, the **Forward document to PPF** step waits for the PPF's answers. Select a workflow under **PPF responses workflow** in the France app's configuration to handle them separately instead:
+
+* Forward document to PPF, for invoices and statuses, completes as soon as the document is sent to the PPF.
+* Each answer from the PPF then starts the responses workflow on the entry of the invoice or status it concerns: the transport acknowledgement of the F1 copy and of its `200` status, the PPF's business acknowledgement of the F1 copy, and the PPF's rejection of a forwarded status. An invoice can run the workflow several times, once per answer.
+
+The workflow must include the Process PPF response step. It records the answer, updating the invoice or status's PPF status, and stores the PPF's business acknowledgement on the invoice's entry as `business-ack.xml`. The step completes with code `accepted` or `rejected`, with the PPF's reasons in the message, so you can branch on the code with [workflow conditions](/console/workflow-conditions). The PPF's verdict never fails the step.
+
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={frPaPpfResponsesWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    <PpfResponsesWorkflow />
+  </Tab>
+</Tabs>
+
+<Note>
+Send jobs still waiting for the PPF when the setting is selected are no longer woken by its answers. They complete when they next run on their own schedule. E-reporting (flux 10) is not affected: **Send reporting document to PPF** still waits for the PPF's answer.
+</Note>
+
 ### Receiving
 
 The receive workflow detects the inbound format, imports it into a GOBL document, and records it against your registered party. The same workflow handles UBL, CII, and Factur-X — the format-detection branch routes each payload to the correct importer.
 
-    <Card iconType="duotone" title="PPF receive invoice" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-fr-pa-receive-invoice" horizontal>
-      Add to my workspace →
-    </Card>
+Before an invoice arriving from another platform is recorded, it goes through a series of controls and is rejected if invalid. Only invoices are automatically validated and rejected; incoming lifecycle statuses are simply recorded.
+
+An invoice that fails a control is not recorded. The workflow creates a silo entry holding a new <Badge color="gray">213</Badge> [*Rejetée*](/guides/fr-pa-status#issued-by-the-platform) under the motif of the control that turned the invoice down, and runs it through the rejection workflow.
+
+Set that workflow once for the whole workspace in **Incoming Document Rejection Workflow**, under the France app's configuration. Selecting a **Rejection Workflow** directly on the receiving step overrides it, so a flow that needs its own can have one.
+
+<Card iconType="duotone" title="PPF receive invoice" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-pa-receive-invoice" horizontal>
+  Add to my workspace →
+</Card>
+
+Then point the Peppol app at it. In the [Console](https://console.invopop.com/), go to **Configuration** → **Apps**, click **Configure** on the Peppol app, and set **Incoming Workflow** to this workflow. Invoices and lifecycle statuses sent to your parties over Peppol only reach it through that setting (see the [Peppol setup](/guides/peppol#setup)).
+
 <Tabs>
   <Tab title="Workflow">
     <WorkflowDiagram workflow={frPaReceiveInvoiceWorkflow} />
@@ -63,15 +126,25 @@ The receive workflow detects the inbound format, imports it into a GOBL document
   </Tab>
 </Tabs>
 
+### Public sector (B2G and G2B)
+
+An invoice to a French public entity follows the same path as any other: it is recorded the same way, and its F1 copy and `200` Déposée status reach the PPF unchanged. Only delivery differs. It goes to **Chorus Pro** instead of Peppol, and the **Is B2G?** step decides that for you from the customer's Annuaire line. Public entities can also invoice you through the same channel.
+
+The **PPF send document (public sector)** template is this send workflow with that branch added, so it can replace it for every customer. The data a public buyer needs, the rules Chorus Pro adds, its lifecycle and sandbox testing are covered in the public sector guide.
+
+<Card title="Public sector" icon="landmark" href="/guides/fr-pa-b2g" horizontal>
+  Send invoices to French public entities through Chorus Pro, and receive theirs.
+</Card>
+
 ### Invoice formats
 
 The PA specification accepts five formats. In practice the three base formats below cover essentially all real-world traffic, and Invopop supports both sending and receiving on all three.
 
 | Format | Notes |
 |---|---|
-| [UBL](/apps/oasis-ubl) | Peppol France CIUS — recommended default. Native Peppol format with the widest receiver support. |
+| [UBL](/apps/oasis-ubl) | Peppol France CIUS (`peppol-fr-cius`) — recommended default. Native Peppol format with the widest receiver support. The [public sector workflow](/guides/fr-pa-b2g) generates Peppol France Extended (`peppol-fr-extended`) for every invoice instead, because Chorus Pro requires it. |
 | [CII](/apps/uncefact-cii) | UN/CEFACT XML, semantically equivalent to UBL. Common in cross-border and industrial contexts. |
-| [Factur-X](/apps/uncefact-cii) | Hybrid PDF/A-3 with embedded CII. Identical to [ZUGFeRD](/guides/de-ubl) and aligned with EN 16931. |
+| [Factur-X](/apps/uncefact-cii) | Hybrid PDF/A-3 with embedded CII. Identical to [ZUGFeRD](/guides/de-invoicing) and aligned with EN 16931. |
 
 Switching formats is a workflow configuration away rather than a data-model change. You author and validate one GOBL invoice, and the workflow's generation step produces whichever format the counterparty expects.
 
@@ -137,10 +210,36 @@ How each step of the self-billing use case maps to an action in Invopop, on both
 | Step | Actor | In Invopop |
 |---|---|---|
 | 1 | Buyer | Creates a GOBL invoice tagged `self-billed`. |
-| 2 | Buyer's PA | The buyer's [send workflow](#sending) generates the UBL, CII, or Factur-X document and transmits it as normal. The mandatory `200` Déposée status is emitted automatically once the PPF accepts flow 1. |
+| 2 | Buyer's PA | The buyer's [send workflow](#sending) generates the UBL, CII, or Factur-X document and transmits it as normal. The mandatory `200` Déposée status, generated when the invoice is recorded, is transmitted to the PPF together with the flow 1 copy by the **Forward document to PPF** step. |
 | 3 | Seller's PA | The seller's [receive workflow](#receiving) imports the invoice and records it, resolving the seller's registered party as the `supplier`. |
 | 4 | Seller | Upon reception of payment, the seller builds a `bill.Payment` referencing the invoice, sends it to the customer and forwards it to the PPF. |
 | 5 | Buyer | The buyer's receive workflow imports the inbound CDAR and records it against the invoice. |
+
+Lifecycle statuses work as for any other invoice. Keep the invoice's `supplier` and `customer` on every status, whichever side sends it, and the platform works out the direction.
+
+## VAT-exempt invoices
+
+The e-invoicing obligation in article 289 bis of the CGI does not cover transactions exempt from VAT under articles 261 to 261 E — insurance, medical care, education and the other exemptions in that range. Those invoices are outside the mandate and must not be deposited at the PPF, which rejects them outright.
+
+Invopop recognises them and stops before sending. An invoice is treated as exempt when **both** of the following hold:
+
+* every VAT category on the invoice is `E` (exempt) or `O` (outside scope), **and**
+* the breakdown carries one of the `VATEX-FR-CGI261*` exemption codes in the `cef-vatex` extension.
+
+When that happens:
+
+* the invoice is **recorded** in your workspace as usual, so it stays on the France dashboard and in the silo;
+* **no F1 copy** is sent to the PPF, and **no lifecycle status** is forwarded for it — neither the automatic *déposée* nor any status you record later, such as *Encaissée*. With no deposit, the PPF has nothing to record a status against;
+* the PPF status column shows <Badge color="blue">Exempt</Badge>;
+* the workflow completes successfully rather than failing.
+
+<Note>
+Issue the invoice to your customer exactly as before. Being outside the e-invoicing mandate changes nothing about your ordinary invoicing obligations, including the mandatory mention of the legal basis for the exemption required by article 242 nonies A of Annex II to the CGI. In GOBL that text comes from a `tax.note` with category `VAT`; the `cef-vatex` extension alone only produces the code.
+</Note>
+
+An invoice that mixes exempt and taxable lines stays **inside** the mandate and is deposited normally — the rule only applies when the whole VAT breakdown is exempt. Exemptions under other articles are unaffected too: `VATEX-FR-FRANCHISE` (*franchise en base*, article 293 B) is deposited as usual.
+
+E-reporting is a separate obligation and is not affected by this rule. If the transaction falls under [e-reporting](/guides/fr-pa-reporting) — a non-taxable customer, or a counterparty outside France — report it there as you normally would.
 
 ## Reading submitted invoices
 
@@ -156,6 +255,9 @@ The PPF status column tracks the copy forwarded to the tax authority:
 | <Badge color="orange">Pending</Badge> | Sent; awaiting the PPF business acknowledgement. |
 | <Badge color="green">Accepted</Badge> | The PPF accepted the document. |
 | <Badge color="red">Rejected</Badge> | The PPF rejected the document. |
+| <Badge color="blue">Exempt</Badge> | Outside the mandate; nothing was sent, and nothing will be. |
+
+To get the same outcome through the API, read the send job: the **Forward document to PPF** step only completes once the PPF has accepted the F1 copy and the `200` status, and fails with the PPF's reasons otherwise (see [Sending](#sending)). With a [PPF responses workflow](#ppf-responses-workflow), read the response jobs instead.
 
 <Note>
 Clicking the Invoice code looks up all associated statuses on the **E-Invoicing Flow 6** tab, filtered by the Invoice ID.

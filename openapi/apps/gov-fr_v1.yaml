@@ -24,12 +24,9 @@ paths:
       operationId: lookupDirectoryBySIREN
       summary: Look up directory entries by SIREN
       description: |-
-        Returns all entries from the PPF Annuaire that
-        match the given French SIREN. A company may have several entries 
-        so the response is always a list.
-
-        Only available to **live** workspaces. Sandbox workspaces receive
-        `403 Forbidden`.
+        Returns the entries in effect today in the PPF Annuaire that
+        match the given French SIREN. Entries that have ended, or that
+        start later, are left out.
       parameters:
         - name: siren
           in: path
@@ -38,35 +35,55 @@ paths:
           schema:
             type: string
             example: "123456789"
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: Lookup completed. `count` may be `0` if the SIREN is not present in the directory.
+          description: |-
+            One page of matching directory entries. `count` is `0` if the
+            SIREN has no entry in effect today.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SIRENLookupResponse"
               examples:
                 found:
-                  summary: SIREN present in the directory
+                  summary: SIREN with an entry in effect
                   value:
                     siren: "123456789"
                     count: 1
                     results:
-                      - id_instance: "1020993"
-                        siren: "123456789"
-                        siret: ""
-                        routing_code: "ROUTE123"
-                        platform_id: "0431"
-                        nature: "M"
-                        identifier: "269909452"
-                        suffix: ""
-                        start_date: "20251227"
-                        end_date: ""
-                        effective_end_date: "20280402"
-                        created_at: "2026-01-15T10:00:00Z"
-                        updated_at: "2026-01-15T10:00:00Z"
+                      - IDInstance: "1020993"
+                        SIREN: "123456789"
+                        SIRET: ""
+                        RoutingCode: "ROUTE123"
+                        PlatformID: "0431"
+                        Nature: "D"
+                        Identifier: "123456789"
+                        Suffix: ""
+                        StartDate: "2025-12-27"
+                        EndDate: ""
+                        EffectiveEndDate: "2028-04-02"
+                paginated:
+                  summary: First page with more results available (`?limit=1`)
+                  value:
+                    siren: "123456789"
+                    count: 1
+                    results:
+                      - IDInstance: "1020993"
+                        SIREN: "123456789"
+                        SIRET: ""
+                        RoutingCode: "ROUTE123"
+                        PlatformID: "0431"
+                        Nature: "D"
+                        Identifier: "123456789"
+                        Suffix: ""
+                        StartDate: "2025-12-27"
+                        EndDate: ""
+                        EffectiveEndDate: "2028-04-02"
+                    next_offset: 1
                 not_found:
-                  summary: SIREN not in the directory
+                  summary: SIREN with no entry in effect
                   value:
                     siren: "999999999"
                     count: 0
@@ -85,9 +102,10 @@ paths:
       operationId: lookupDirectoryByIdentifier
       summary: Look up directory entries by electronic address
       description: |-
-        Returns all entries from the PPF Annuaire that
+        Returns the entries in effect today in the PPF Annuaire that
         match the given electronic address identifier (the value used to
         route invoices to a party in France represented by an inbox in Invopop).
+        Entries that have ended, or that start later, are left out.
 
         Only available to **live** workspaces. Sandbox workspaces receive
         `403 Forbidden`.
@@ -96,38 +114,37 @@ paths:
           in: path
           required: true
           description: |-
-            Electronic address identifier as registered in the Annuaire,
-            typically in `scheme:value` form (e.g. `0009:123456789`).
+            Electronic address as registered in the Annuaire: the SIREN,
+            followed by `_` and the suffix if it has one. Leave out the
+            scheme, such as `0225:`.
           schema:
             type: string
-            example: "0009:123456789"
+            example: "269909452_suffixe1"
       responses:
         "200":
-          description: Lookup completed. `count` may be `0` if no entry uses this identifier.
+          description: Lookup completed. `count` is `0` if the address has no entry in effect today.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/IdentifierLookupResponse"
               examples:
                 found:
-                  summary: Identifier present in the directory
+                  summary: Address with an entry in effect
                   value:
-                    identifier: "123456789"
+                    identifier: "269909452_suffixe1"
                     count: 1
                     results:
-                      - id_instance: "1020994"
-                        siren: "269909452"
-                        siret: ""
-                        routing_code: "ROUTE123"
-                        platform_id: "0431"
-                        nature: "M"
-                        identifier: "269909452_suffixe1"
-                        suffix: "suffixe1"
-                        start_date: "20251227"
-                        end_date: ""
-                        effective_end_date: "20280402"
-                        created_at: "2026-01-15T10:00:00Z"
-                        updated_at: "2026-01-15T10:00:00Z"
+                      - IDInstance: "1020994"
+                        SIREN: "269909452"
+                        SIRET: ""
+                        RoutingCode: "ROUTE123"
+                        PlatformID: "0431"
+                        Nature: "D"
+                        Identifier: "269909452_suffixe1"
+                        Suffix: "suffixe1"
+                        StartDate: "2025-12-27"
+                        EndDate: ""
+                        EffectiveEndDate: "2028-04-02"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -142,13 +159,12 @@ paths:
       operationId: fetchEntryAgreement
       summary: Download the agreement PDF
       description: |-
-        Returns the current agreement PDF for the silo entry. If the
-        signer has already completed the signing step, the signed
-        mandate is returned; otherwise the unsigned template is
-        returned pre-filled with the party's details.
+        Returns the party's mandate once it has been uploaded with
+        `POST /agreement` or issued at registration. Until then, returns
+        the unsigned mandate, pre-filled with the party's details.
 
-        Fails with `422` when any required party or signer field is
-        missing from the silo envelope.
+        Fails with `400` when a party or representative field that the
+        unsigned mandate needs is missing from the silo entry.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
       responses:
@@ -159,10 +175,20 @@ paths:
               schema:
                 type: string
                 format: binary
+        "400":
+          description: |-
+            A party or representative field that the unsigned mandate
+            needs is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "missing required fields for agreement \"pa-agreement\": person_surname"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -173,13 +199,22 @@ paths:
       operationId: uploadEntryAgreement
       summary: Upload a pre-signed agreement
       description: |-
-        Stores a mandate that the customer has signed outside Invopop.
-        Satisfies the `agreement` step on the approval flow.
+        This endpoint is kept for existing integrations.
 
-        Identity verification is still required; call `POST /identity`
-        before or after this endpoint, then call `POST /confirm` to
-        finalise. For in-app signing, use `POST /sign` instead of this
-        endpoint.
+        Stores a mandate that the customer has signed outside Invopop.
+        The upload also accepts Invopop's general terms, so you don't
+        need to call `POST /sign`.
+
+        The uploaded PDF stays on the silo entry until the party is
+        registered in the Annuaire. Invopop then generates and signs its
+        own mandate, which replaces it.
+
+        Identity verification is still required, unless Invopop has
+        marked your workspace as trusted. Call `POST /identity` before or
+        after this endpoint, then call `POST /confirm` to finalise.
+
+        In a new integration, accept the general terms with `POST /sign`
+        instead.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
       requestBody:
@@ -196,7 +231,45 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-fr/v1/entry/{silo_entry_id}/terms:
+    get:
+      operationId: fetchEntryTerms
+      summary: Fetch the general terms
+      description: |-
+        Returns Invopop's general terms that the signer accepts, as
+        Markdown, so they can be shown in your own interface. The
+        terms are rendered for the entry's onboarding approval.
+
+        Accept the terms afterwards with `POST /sign`, or with
+        `POST /agreement` when uploading a mandate signed outside
+        Invopop.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      responses:
+        "200":
+          description: General terms as UTF-8 Markdown, served inline.
+          headers:
+            Content-Disposition:
+              description: Suggested file name of the terms.
+              schema:
+                type: string
+                example: inline; filename="fr-ctc-terms.md"
+          content:
+            text/markdown:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -209,8 +282,10 @@ paths:
       operationId: uploadEntryIdentity
       summary: Upload an identity document image
       description: |-
-        Stores one face of the signer's identity document. Required on
-        both signing paths before calling `POST /confirm`.
+        Stores one face of the signer's identity document. Required
+        before calling `POST /confirm`, unless Invopop has marked your
+        workspace as trusted. In that case, skip this call: it fails with
+        `400`.
 
         Call once per `view`:
 
@@ -230,11 +305,26 @@ paths:
         "204":
           description: Identity image stored.
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: |-
+            Request was malformed or failed validation, or your workspace
+            is trusted and doesn't need an identity document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                invalid:
+                  summary: Missing field
+                  value:
+                    error: "data is required"
+                trusted:
+                  summary: Trusted workspace
+                  value:
+                    error: "identity verification is not required for a trusted owner"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -243,39 +333,36 @@ paths:
   /apps/gov-fr/v1/entry/{silo_entry_id}/sign:
     post:
       operationId: signEntry
-      summary: Sign the agreement mandate
+      summary: Accept the general terms
       description: |-
-        Stamps the signer's signature onto the generated mandate PDF
-        and stores the result as the entry's signed agreement. Satisfies
-        the `sign` step on the approval flow.
+        Records that the party's representative accepts Invopop's general
+        terms. Show them the terms first, with `GET /terms`.
 
-        Two modes:
+        This call doesn't sign the mandate. Invopop issues and signs it
+        when the party is registered in the Annuaire.
 
-        - **Drawn**: pass a PNG or JPEG image (≤ 4 MB) in `signature`.
-          The image is inked onto the signature box.
-        - **Typed**: omit `signature` or send an empty value. The
-          signer's name is rendered as a typed signature.
-
-        Requires the silo entry to have signer fields set (given name,
-        surname, and identity number) before calling. Use together with
-        `POST /identity`, then call `POST /confirm` to finalise.
+        The body is optional. Once the party is approved, the call has no
+        effect. Next, upload the identity document with `POST /identity`,
+        then call `POST /confirm` to finalise. If Invopop has marked your
+        workspace as trusted, skip `POST /identity`: it fails with `400`.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/SignatureSubmit"
+            example: {}
       responses:
         "204":
-          description: Signature stamped and stored as the signed agreement.
+          description: General terms accepted.
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -292,17 +379,34 @@ paths:
         `agreement.wait.approval` task so the onboarding workflow
         continues.
 
-        Identity verification (`POST /identity`) is required on both
-        paths. In addition:
+        Before you call it:
 
-        - **In-app signing**: `POST /sign` must have been called.
-        - **Pre-signed PDF**: `POST /agreement` must have been called.
+        - **General terms**: accept them with `POST /sign`, or upload a
+          signed mandate with `POST /agreement`.
+        - **Identity document**: upload it with `POST /identity`. Skip it
+          if Invopop has marked your workspace as trusted.
 
-        Returns the approval flow status. A `submitted` status means
-        the submission is under review; the workflow will advance once
-        a decision is made.
+        Fails with `400` when a required one is missing.
+
+        Once a decision is made, calling this endpoint again returns the
+        same decision.
       parameters:
         - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: false
+        description: Only used in sandbox, to simulate a rejection.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmSubmit"
+            examples:
+              confirm:
+                summary: Confirm the submission
+                value: {}
+              reject:
+                summary: Simulate a rejection (sandbox only)
+                value:
+                  response: "reject"
       responses:
         "200":
           description: Submission confirmed. Returns the approval flow status.
@@ -315,12 +419,21 @@ paths:
                   summary: Awaiting approval decision
                   value:
                     status: "submitted"
+                accepted:
+                  summary: Party approved
+                  value:
+                    status: "accepted"
+                rejected:
+                  summary: Party rejected (simulated in sandbox)
+                  value:
+                    status: "rejected"
+                    notes: "Simulated rejection (sandbox)."
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/EntryForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -328,19 +441,426 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /apps/gov-fr/v1/reports/{silo_entry_id}:
+  /apps/gov-fr/v1/entry/{silo_entry_id}/migration:
+    post:
+      operationId: answerEntryMigration
+      summary: Answer an incoming migration request (deprecated)
+      deprecated: true
+      description: |-
+        **Deprecated:** use `POST /apps/gov-fr/v1/migrations/{silo_entry_id}`
+        instead. This path remains as an alias with the same body and
+        response.
+
+        Accepts or rejects the takeover request another Plateforme
+        Agréée sent for the address registered by this silo entry. It
+        answers the request currently in progress for the entry, the
+        same one the takeover form shows, and wakes the workflow's
+        **Wait for migration approval** step immediately.
+
+        - **Accept** without `effective_date` to use the date the new
+          PA requested (`ACCP`). If that date is too soon, the answer
+          becomes `ACWC` on the earliest possible date.
+        - **Accept** with `effective_date` to propose another date
+          (`ACWC`). The date must be at least 3 business days (Monday
+          to Friday) and 4 calendar days away, whichever is later.
+        - **Reject** to refuse the takeover (`RJCT`, motif
+          `REFUS_CLIENT`). Any `effective_date` is ignored.
+
+        Only workspaces with a migration workflow configured have
+        requests to answer. The 5-business-day deadline still applies:
+        an address left unanswered after it is accepted automatically.
+      parameters:
+        - $ref: "#/components/parameters/SiloEntryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MigrationAnswer"
+            examples:
+              accept:
+                summary: Accept on the requested date
+                value:
+                  action: "accept"
+              accept_on_date:
+                summary: Accept on another date
+                value:
+                  action: "accept"
+                  effective_date: "2026-11-16"
+              reject:
+                summary: Reject the takeover
+                value:
+                  action: "reject"
+      responses:
+        "200":
+          description: Answer recorded. Returns the decision that will be sent to the new PA.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MigrationAnswerResponse"
+              examples:
+                accepted:
+                  summary: Accepted on the requested date
+                  value:
+                    migration_id: "019a1b2c-3d4e-7f50-8a1b-2c3d4e5f6a7b"
+                    request_number: "123456789_0999_20261023_01_101500"
+                    address: "123456789"
+                    status: "ACCP"
+                    effective_date: "2026-11-12"
+                accepted_on_date:
+                  summary: Accepted on another date
+                  value:
+                    migration_id: "019a1b2c-3d4e-7f50-8a1b-2c3d4e5f6a7b"
+                    request_number: "123456789_0999_20261023_01_101500"
+                    address: "123456789"
+                    status: "ACWC"
+                    effective_date: "2026-11-16"
+                rejected:
+                  summary: Rejected
+                  value:
+                    migration_id: "019a1b2c-3d4e-7f50-8a1b-2c3d4e5f6a7b"
+                    request_number: "123456789_0999_20261023_01_101500"
+                    address: "123456789"
+                    status: "RJCT"
+        "400":
+          description: |-
+            The body is malformed, `action` is missing or not `accept` or
+            `reject`, `effective_date` is not a `YYYY-MM-DD` date or is too
+            soon, or the takeover request has already been answered (its
+            response is queued or sent).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                invalid_action:
+                  summary: Unknown action
+                  value:
+                    error: "action must be accept or reject"
+                too_soon:
+                  summary: Effective date too soon
+                  value:
+                    error: "the effective date 2026-11-02 is too soon; the earliest possible is 2026-11-05"
+                already_answered:
+                  summary: Request already answered
+                  value:
+                    error: "this takeover request has already been answered"
+        "401":
+          description: Missing or invalid enrollment token.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    description: Human-readable description of the error.
+              example:
+                message: "access denied: missing auth token"
+        "404":
+          description: |-
+            No takeover request names the silo entry's address, or the
+            entry belongs to another workspace. When the latest request for
+            the entry has already been answered, the endpoint returns `400`
+            instead.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "no takeover request names this silo entry's address"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-fr/v1/migrations:
+    get:
+      operationId: listMigrations
+      summary: List migrations
+      description: |-
+        Returns the workspace's Plateforme Agréée mobility requests, one
+        item per Annuaire address, newest request first. The list covers
+        both roles: `outgoing` items, where Invopop takes over an
+        address from another PA, and `incoming` ones, where another PA
+        asks to take over an address registered through Invopop.
+
+        A request for several addresses returns one item per address,
+        sharing the same `id`. An incoming request can span addresses of
+        several workspaces; each workspace only sees its own addresses.
+        `offset` and `limit` count items, not requests.
+      parameters:
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/MigrationLimit"
+      responses:
+        "200":
+          description: One page of migration items.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMigrationsResponse"
+              examples:
+                page:
+                  summary: First page with more results available
+                  value:
+                    migrations:
+                      - id: "019a2b3c-4d5e-7f60-9a1b-2c3d4e5f6a7b"
+                        role: "incoming"
+                        status: "accepted"
+                        siren: "552100554"
+                        name: "Exemple Services SAS"
+                        new_platform:
+                          identifier: "0998"
+                          name: "Nouvelle Plateforme SAS"
+                        old_platform:
+                          identifier: "0999"
+                          name: "Plateforme Actuelle SAS"
+                        effective_date: "2026-11-25"
+                        identifier: "552100554_ACHATS"
+                        silo_entry_id: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+                        decisions:
+                          - status: "ACWC"
+                            effective_date: "2026-11-25"
+                            migration_code: "A8F5D2K9L7"
+                            at: "2026-11-02T09:00:00Z"
+                        created_at: "2026-10-28T10:15:00Z"
+                        updated_at: "2026-11-02T09:01:00Z"
+                      - id: "019a0f3e-1b2c-7d40-9e5f-6a7b8c9d0e1f"
+                        role: "outgoing"
+                        status: "accepted"
+                        siren: "123456789"
+                        name: "Exemple Conseil SARL"
+                        new_platform:
+                          identifier: "0999"
+                          name: "Plateforme Actuelle SAS"
+                        old_platform:
+                          identifier: "0997"
+                          name: "Ancienne Plateforme SA"
+                        effective_date: "2026-11-03"
+                        identifier: "123456789"
+                        silo_entry_id: "7c1d2e3f-4a5b-11f0-8c6d-0242ac120003"
+                        decisions:
+                          - status: "ACCP"
+                            effective_date: "2026-11-03"
+                            migration_code: "none"
+                        created_at: "2026-10-20T14:02:00Z"
+                        updated_at: "2026-10-24T08:45:00Z"
+                    next_offset: 25
+                empty:
+                  summary: No migrations
+                  value:
+                    migrations: []
+        "400":
+          description: The `offset` or `limit` query parameter is not a number, or `offset` is negative.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "offset must be non-negative, got -1"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-fr/v1/migrations/{silo_entry_id}:
+    get:
+      operationId: listEntryMigrations
+      summary: List a silo entry's migrations
+      description: |-
+        Returns one item for every mobility request that named the
+        address registered by the silo entry, open and closed, refused
+        ones included, newest first.
+
+        A silo entry has at most one open request at a time: a `pending`
+        incoming item is waiting for your answer. An unknown entry, or
+        an entry of another workspace, returns an empty list.
+      parameters:
+        - $ref: "#/components/parameters/MigrationSiloEntryID"
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/MigrationLimit"
+      responses:
+        "200":
+          description: One page of the entry's migration items.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMigrationsResponse"
+              examples:
+                waiting:
+                  summary: Incoming request waiting for an answer
+                  value:
+                    migrations:
+                      - id: "019a2b3c-4d5e-7f60-9a1b-2c3d4e5f6a7b"
+                        role: "incoming"
+                        status: "pending"
+                        siren: "552100554"
+                        name: "Exemple Services SAS"
+                        new_platform:
+                          identifier: "0998"
+                          name: "Nouvelle Plateforme SAS"
+                        old_platform:
+                          identifier: "0999"
+                          name: "Plateforme Actuelle SAS"
+                        effective_date: "2026-11-20"
+                        identifier: "552100554_ACHATS"
+                        silo_entry_id: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+                        created_at: "2026-10-28T10:15:00Z"
+                        updated_at: "2026-10-28T10:15:00Z"
+                empty:
+                  summary: No migrations for the entry
+                  value:
+                    migrations: []
+        "400":
+          description: The `offset` or `limit` query parameter is not a number, or `offset` is negative.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "offset must be non-negative, got -1"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: answerMigration
+      summary: Answer an incoming migration request
+      description: |-
+        Accepts or rejects the takeover request another Plateforme
+        Agréée sent for the address registered by this silo entry. It
+        answers the request currently in progress for the entry, the
+        same one the takeover form shows, and wakes the workflow's
+        **Wait for migration approval** step immediately.
+
+        - **Accept** without `effective_date` to use the date the new
+          PA requested (`ACCP`). If that date is too soon, the answer
+          becomes `ACWC` on the earliest possible date.
+        - **Accept** with `effective_date` to propose another date
+          (`ACWC`). The date must be at least 3 business days (Monday
+          to Friday) and 4 calendar days away, whichever is later.
+        - **Reject** to refuse the takeover (`RJCT`, motif
+          `REFUS_CLIENT`). Any `effective_date` is ignored.
+
+        Only workspaces with a migration workflow configured have
+        requests to answer. The 5-business-day deadline still applies:
+        an address left unanswered after it is accepted automatically.
+      parameters:
+        - $ref: "#/components/parameters/MigrationSiloEntryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MigrationAnswer"
+            examples:
+              accept:
+                summary: Accept on the requested date
+                value:
+                  action: "accept"
+              accept_on_date:
+                summary: Accept on another date
+                value:
+                  action: "accept"
+                  effective_date: "2026-11-16"
+              reject:
+                summary: Reject the takeover
+                value:
+                  action: "reject"
+      responses:
+        "200":
+          description: Answer recorded. Returns the decision that will be sent to the new PA.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MigrationAnswerResponse"
+              examples:
+                accepted:
+                  summary: Accepted on the requested date
+                  value:
+                    migration_id: "019a1b2c-3d4e-7f50-8a1b-2c3d4e5f6a7b"
+                    request_number: "123456789_0999_20261023_01_101500"
+                    address: "123456789"
+                    status: "ACCP"
+                    effective_date: "2026-11-12"
+                accepted_on_date:
+                  summary: Accepted on another date
+                  value:
+                    migration_id: "019a1b2c-3d4e-7f50-8a1b-2c3d4e5f6a7b"
+                    request_number: "123456789_0999_20261023_01_101500"
+                    address: "123456789"
+                    status: "ACWC"
+                    effective_date: "2026-11-16"
+                rejected:
+                  summary: Rejected
+                  value:
+                    migration_id: "019a1b2c-3d4e-7f50-8a1b-2c3d4e5f6a7b"
+                    request_number: "123456789_0999_20261023_01_101500"
+                    address: "123456789"
+                    status: "RJCT"
+        "400":
+          description: |-
+            The body is malformed, `action` is missing or not `accept` or
+            `reject`, `effective_date` is not a `YYYY-MM-DD` date or is too
+            soon, or the takeover request has already been answered (its
+            response is queued or sent).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                invalid_action:
+                  summary: Unknown action
+                  value:
+                    error: "action must be accept or reject"
+                too_soon:
+                  summary: Effective date too soon
+                  value:
+                    error: "the effective date 2026-11-02 is too soon; the earliest possible is 2026-11-05"
+                already_answered:
+                  summary: Request already answered
+                  value:
+                    error: "this takeover request has already been answered"
+        "401":
+          description: Missing or invalid enrollment token.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    description: Human-readable description of the error.
+              example:
+                message: "access denied: missing auth token"
+        "404":
+          description: |-
+            No takeover request names the silo entry's address, or the
+            entry belongs to another workspace. When the latest request for
+            the entry has already been answered, the endpoint returns `400`
+            instead.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: "no takeover request names this silo entry's address"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /apps/gov-fr/v1/reports/{siren}:
     get:
       operationId: fetchReportingSummary
       summary: Fetch the e-reporting summary for a party
       description: |-
         Returns the current Flux 10 e-reporting status for the party
-        identified by the silo entry, one block per report kind:
+        identified by the SIREN, one block per report kind:
 
         - `tx` — **transactions**.
         - `py` — **payments**.
 
       parameters:
-        - $ref: "#/components/parameters/SiloEntryID"
+        - $ref: "#/components/parameters/ReportsSIREN"
       responses:
         "200":
           description: Reporting summary for the party.
@@ -404,7 +924,7 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /apps/gov-fr/v1/reports/{silo_entry_id}/periods:
+  /apps/gov-fr/v1/reports/{siren}/periods:
     get:
       operationId: listReportingPeriods
       summary: List e-reporting periods for a party
@@ -412,7 +932,7 @@ paths:
         Returns the party's Flux 10 report periods, most recent first
         (`created_at` descending). 
       parameters:
-        - $ref: "#/components/parameters/SiloEntryID"
+        - $ref: "#/components/parameters/ReportsSIREN"
         - $ref: "#/components/parameters/ReportKind"
         - $ref: "#/components/parameters/Offset"
         - $ref: "#/components/parameters/Limit"
@@ -451,15 +971,15 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /apps/gov-fr/v1/reports/{silo_entry_id}/periods/{period_id}:
+  /apps/gov-fr/v1/reports/{siren}/periods/{period_id}:
     get:
       operationId: fetchReportingPeriod
       summary: Fetch a single e-reporting period
       description: |-
         Returns the metadata for one report period, scoped to the party
-        identified by the silo entry.
+        identified by the SIREN.
       parameters:
-        - $ref: "#/components/parameters/SiloEntryID"
+        - $ref: "#/components/parameters/ReportsSIREN"
         - $ref: "#/components/parameters/PeriodID"
       responses:
         "200":
@@ -494,14 +1014,14 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /apps/gov-fr/v1/reports/{silo_entry_id}/periods/{period_id}/xml:
+  /apps/gov-fr/v1/reports/{siren}/periods/{period_id}/xml:
     get:
       operationId: fetchReportingPeriodXML
       summary: Download a period's Flux 10 XML
       description: |-
         Streams the raw Flux 10 `Report.xml` body generated for the period.
       parameters:
-        - $ref: "#/components/parameters/SiloEntryID"
+        - $ref: "#/components/parameters/ReportsSIREN"
         - $ref: "#/components/parameters/PeriodID"
       responses:
         "200":
@@ -520,13 +1040,77 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /apps/gov-fr/v1/reports/{siren}/preview:
+    get:
+      operationId: previewReport
+      summary: Preview the current window's Flux 10 report
+      description: |-
+        Builds the Flux 10 `Report.xml` for everything recorded in the
+        current reporting window so far and returns it. Nothing is stored or
+        sent. The report is checked against the PPF rules as before sending:
+        a report that would be rejected answers `422` with the issues found.
+      parameters:
+        - $ref: "#/components/parameters/ReportsSIREN"
+        - name: kind
+          in: query
+          required: true
+          description: "`tx` for transactions, `py` for payments."
+          schema:
+            type: string
+            enum: [tx, py]
+        - name: role
+          in: query
+          required: false
+          description: Stream to preview. Defaults to `seller`.
+          schema:
+            type: string
+            enum: [seller, buyer]
+      responses:
+        "200":
+          description: The Flux 10 XML body, served as `application/xml`.
+          content:
+            application/xml:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Nothing is recorded in the current window.
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
 components:
   parameters:
+    ReportsSIREN:
+      name: siren
+      in: path
+      required: true
+      description: |-
+        SIREN of the reporting party. The party's `org.Party` silo entry ID
+        is still accepted in its place, but will be phased out.
+      schema:
+        type: string
+        example: "123456789"
+
     SiloEntryID:
       name: silo_entry_id
       in: path
       required: true
       description: ID of the `org.Party` silo entry being onboarded.
+      schema:
+        type: string
+        example: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+
+    MigrationSiloEntryID:
+      name: silo_entry_id
+      in: path
+      required: true
+      description: ID of the `org.Party` silo entry that registered the address.
       schema:
         type: string
         example: "5b45453c-cdd0-11ed-afa1-0242ac120002"
@@ -560,7 +1144,7 @@ components:
       name: offset
       in: query
       required: false
-      description: Number of periods to skip, for pagination. Must be non-negative.
+      description: Number of results to skip, for pagination. Must be non-negative.
       schema:
         type: integer
         minimum: 0
@@ -572,7 +1156,7 @@ components:
       in: query
       required: false
       description: |-
-        Maximum number of periods to return. Values outside the `1`–`200`
+        Maximum number of results to return. Values outside the `1`–`200`
         range fall back to the default of `50`.
       schema:
         type: integer
@@ -581,70 +1165,76 @@ components:
         default: 50
         example: 50
 
+    MigrationLimit:
+      name: limit
+      in: query
+      required: false
+      description: |-
+        Maximum number of migration items to return. Values outside the
+        `1`–`200` range fall back to the default of `25`.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 25
+        example: 25
+
   schemas:
     DirectoryEntry:
       type: object
       description: |-
         Single entry in the PPF Annuaire. Each entry
         represents one registered electronic address for a SIREN/SIRET.
+      # Unlike the rest of this spec, the API returns these fields with the
+      # server's Go field names. Don't "fix" them to snake_case.
       properties:
-        id_instance:
+        IDInstance:
           type: string
           description: Unique instance identifier from the PPF export.
           example: "1020993"
-        siren:
+        SIREN:
           type: string
           description: 9-digit French SIREN of the company.
           example: "269909452"
-        siret:
+        SIRET:
           type: string
           description: 14-digit French SIRET of the establishment, when applicable.
           example: ""
-        routing_code:
+        RoutingCode:
           type: string
           description: Routing code used by the PPF to deliver invoices.
           example: "ROUTE123"
-        platform_id:
+        PlatformID:
           type: string
           description: 4-digit identifier of the PA platform that registered the entry.
           example: "0431"
-        nature:
+        Nature:
           type: string
           description: Single-letter code for the nature of the entry as classified by the Annuaire.
-          example: "M"
-        identifier:
+          example: "D"
+        Identifier:
           type: string
           description: |-
             Electronic address identifier used for routing. Typically the SIREN,
             optionally with a `_suffix` qualifier when multiple addresses exist
             for the same company.
           example: "269909452"
-        suffix:
+        Suffix:
           type: string
           description: Optional suffix qualifying the identifier.
           example: "suffixe1"
-        start_date:
+        StartDate:
           type: string
-          description: Date from which this entry is active in the Annuaire, as `YYYYMMDD`.
-          example: "20251227"
-        end_date:
+          description: Date from which this entry is active in the Annuaire, as `YYYY-MM-DD`.
+          example: "2025-12-27"
+        EndDate:
           type: string
-          description: Scheduled end date of the entry as `YYYYMMDD`, when set.
+          description: Scheduled end date of the entry as `YYYY-MM-DD`, when set.
           example: ""
-        effective_end_date:
+        EffectiveEndDate:
           type: string
-          description: Effective end date as `YYYYMMDD`, once the entry has been deactivated.
-          example: "20280402"
-        created_at:
-          type: string
-          format: date-time
-          description: When this entry was first stored in the local mirror.
-          example: "2026-01-15T10:00:00Z"
-        updated_at:
-          type: string
-          format: date-time
-          description: When this entry was last refreshed from a PPF export.
-          example: "2026-01-15T10:00:00Z"
+          description: Effective end date as `YYYY-MM-DD`, once the entry has been deactivated.
+          example: "2028-04-02"
 
     SIRENLookupResponse:
       type: object
@@ -656,13 +1246,19 @@ components:
           example: "123456789"
         count:
           type: integer
-          description: Number of directory entries returned.
+          description: Number of directory entries returned on this page.
           example: 1
         results:
           type: array
-          description: Matching directory entries. Empty when the SIREN is not in the Annuaire.
+          description: Matching directory entries. Empty when the SIREN has no entry in effect today.
           items:
             $ref: "#/components/schemas/DirectoryEntry"
+        next_offset:
+          type: integer
+          description: |-
+            Offset of the next page of results. Omitted on the last page —
+            its presence means more entries remain.
+          example: 50
 
     IdentifierLookupResponse:
       type: object
@@ -671,23 +1267,24 @@ components:
         identifier:
           type: string
           description: Electronic address identifier that was queried.
-          example: "0009:123456789"
+          example: "269909452_suffixe1"
         count:
           type: integer
           description: Number of directory entries returned.
           example: 1
         results:
           type: array
-          description: Matching directory entries. Empty when the identifier is not in the Annuaire.
+          description: Matching directory entries. Empty when the address has no entry in effect today.
           items:
             $ref: "#/components/schemas/DirectoryEntry"
 
     ReportingPeriod:
       type: object
       description: |-
-        One Flux 10 submission window for a `(kind, role)` tuple. Corrective
-        re-submissions of the same window are separate periods sharing the
-        window dates but with an incrementing `sequence`.
+        One Flux 10 submission window for a `(kind, role)` tuple. A report
+        generated again for the same window, for example after a PPF
+        rejection, is a separate period sharing the window dates but with an
+        incrementing `sequence`.
       required: [id, siren, flux_kind, role, period_start, period_end, sequence, status, created_at, updated_at]
       properties:
         id:
@@ -728,12 +1325,15 @@ components:
         sequence:
           type: integer
           description: |-
-            Submission sequence for the window. `1` is the initial report;
-            higher values are corrective re-submissions.
+            Submission sequence for the window. `1` is the first report;
+            higher values are reports generated again for the same window.
           example: 1
         previous_period_id:
           type: string
-          description: ID of the prior sequence for the same window. Omitted for sequence 1.
+          description: |-
+            ID of the submitted or accepted report this one corrects. Omitted
+            when the report doesn't correct one, including a report generated
+            again after a rejection.
           example: ""
         status:
           type: string
@@ -898,10 +1498,20 @@ components:
         signature:
           type: string
           format: byte
+          deprecated: true
           description: |-
-            Base64-encoded PNG or JPEG image of the drawn signature,
-            maximum 4 MB. Omit or leave empty to render the signer's
-            name as a typed signature.
+            Deprecated. Accepted for older integrations and ignored. Leave
+            it out.
+
+    ConfirmSubmit:
+      type: object
+      properties:
+        response:
+          type: string
+          description: |-
+            Sandbox only. `reject` simulates a rejection. Any other value,
+            or no body, approves the party.
+          example: "reject"
 
     ConfirmResponse:
       type: object
@@ -909,8 +1519,244 @@ components:
       properties:
         status:
           type: string
-          description: Current status of the approval flow after finalisation.
+          description: |-
+            Status of the approval.
+
+              - `submitted` - Under review. The workflow continues once a decision is made.
+              - `accepted` - The party is approved, and the registration continues.
+              - `rejected` - The party is rejected. `notes` gives the reason.
+          enum: ["submitted", "accepted", "rejected"]
           example: "submitted"
+        notes:
+          type: string
+          description: Reason for the rejection. Only returned when `status` is `rejected`.
+          example: "Simulated rejection (sandbox)."
+
+    ListMigrationsResponse:
+      type: object
+      description: One page of migration items, newest request first.
+      required: [migrations]
+      properties:
+        migrations:
+          type: array
+          description: The migration items on this page, one per address. Empty when there are none.
+          items:
+            $ref: "#/components/schemas/MigrationItem"
+        next_offset:
+          type: integer
+          description: Offset to pass on the next call to fetch the following page. Omitted on the last page.
+          example: 25
+
+    MigrationItem:
+      type: object
+      description: |-
+        One Annuaire address of a Plateforme Agréée mobility request,
+        with the answers given for it.
+      required: [id, role, status, identifier, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          description: |-
+            ID (UUIDv7) of the mobility request. Items for other addresses
+            of the same request share it.
+          example: "019a2b3c-4d5e-7f60-9a1b-2c3d4e5f6a7b"
+        role:
+          type: string
+          description: |-
+            Which side of the request Invopop is on.
+
+              - `outgoing` - Invopop is the new PA, taking over the address
+                from another platform.
+              - `incoming` - Another platform asked to take over an address
+                registered through Invopop. Invopop is the old PA.
+          enum: ["outgoing", "incoming"]
+          example: "incoming"
+        status:
+          type: string
+          description: |-
+            Outcome for this address.
+
+              - `pending` - No final answer yet. On an incoming item, it is
+                waiting for your answer.
+              - `accepted` - The takeover was agreed (`ACCP` or `ACWC`, or
+                `ACSP` once the Peppol migration code has arrived).
+              - `rejected` - The takeover was refused (`RJCT`), including a
+                request refused on arrival.
+              - `failed` - The outgoing request failed without an agreement,
+                for example because its email could not be sent or the
+                old PA's reply could not be read.
+              - `cancelled` - The outgoing request is no longer needed: the
+                old PA released the address before answering, so it is
+                registered normally, or the address moved to a different
+                platform, so a new request goes to its current holder.
+                Reported even if the old PA had already answered.
+          enum: ["pending", "accepted", "rejected", "failed", "cancelled"]
+          example: "accepted"
+        siren:
+          type: string
+          description: SIREN of the company changing platform.
+          example: "552100554"
+        name:
+          type: string
+          description: Legal name of the company, as sent in the request.
+          example: "Exemple Services SAS"
+        new_platform:
+          $ref: "#/components/schemas/MigrationPlatform"
+          description: Platform taking the address over.
+        old_platform:
+          $ref: "#/components/schemas/MigrationPlatform"
+          description: Platform holding the address before the takeover.
+        effective_date:
+          type: string
+          format: date
+          description: |-
+            Effective date of the takeover (`YYYY-MM-DD`): the agreed date
+            once the address is answered, otherwise the requested one.
+          example: "2026-11-25"
+        identifier:
+          type: string
+          description: |-
+            Directory address (endpoint) being moved, as it appears in
+            the PPF Annuaire: the SIREN, optionally followed by a suffix.
+          example: "552100554_ACHATS"
+        silo_entry_id:
+          type: string
+          description: |-
+            ID of the `org.Party` silo entry that holds the address. On an
+            incoming item, pass it to
+            `POST /apps/gov-fr/v1/migrations/{silo_entry_id}` to answer.
+          example: "5b45453c-cdd0-11ed-afa1-0242ac120002"
+        decisions:
+          type: array
+          description: |-
+            Answers given for the address, oldest first. On an incoming
+            item, your answer to the new PA. On an outgoing item, the old
+            PA's response for the address. Omitted until the first answer.
+          items:
+            $ref: "#/components/schemas/MigrationDecision"
+        created_at:
+          type: string
+          format: date-time
+          description: When the request was created.
+          example: "2026-10-28T10:15:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the request last changed.
+          example: "2026-11-02T09:01:00Z"
+
+    MigrationPlatform:
+      type: object
+      description: A Plateforme Agréée taking part in a migration.
+      required: [identifier]
+      properties:
+        identifier:
+          type: string
+          description: 4-character platform registration number (matricule).
+          example: "0998"
+        name:
+          type: string
+          description: Legal name of the platform, when known.
+          example: "Nouvelle Plateforme SAS"
+
+    MigrationDecision:
+      type: object
+      description: One answer given for an address in a mobility request.
+      required: [status]
+      properties:
+        status:
+          type: string
+          description: |-
+            AIFE response code.
+
+              - `ACCP` - Accepted on the requested date, with the Peppol
+                migration code or `none`.
+              - `ACSP` - Accepted; the Peppol migration code follows later.
+              - `ACWC` - Accepted on another effective date.
+              - `PDNG` - On hold because of a dispute (outgoing only).
+              - `RJCT` - Rejected.
+          enum: ["ACCP", "ACSP", "ACWC", "PDNG", "RJCT"]
+          example: "ACWC"
+        reason:
+          type: string
+          description: Reason for a rejection or dispute, for example `REFUS_CLIENT`.
+          example: "REFUS_CLIENT"
+        effective_date:
+          type: string
+          format: date
+          description: Agreed effective date (`YYYY-MM-DD`).
+          example: "2026-11-25"
+        migration_code:
+          type: string
+          description: |-
+            Peppol migration code, or `none` when no Peppol address
+            migrates. Omitted until it is known.
+          example: "A8F5D2K9L7"
+        at:
+          type: string
+          description: When the answer was recorded. Incoming items only.
+          example: "2026-11-02T09:00:00Z"
+
+    MigrationAnswer:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          description: |-
+            Answer to the takeover request.
+
+              - `accept` - Let the new PA take over the address.
+              - `reject` - Refuse the takeover.
+          enum: ["accept", "reject"]
+          example: "accept"
+        effective_date:
+          type: string
+          format: date
+          description: |-
+            Effective date of the takeover (`YYYY-MM-DD`), only used with
+            `accept`. Omit it to use the date the new PA requested. Must
+            be at least 3 business days and 4 calendar days away,
+            whichever is later.
+          example: "2026-11-16"
+
+    MigrationAnswerResponse:
+      type: object
+      required: [migration_id, request_number, address, status]
+      properties:
+        migration_id:
+          type: string
+          description: ID (UUIDv7) of the migration the request belongs to.
+          example: "019a1b2c-3d4e-7f50-8a1b-2c3d4e5f6a7b"
+        request_number:
+          type: string
+          description: |-
+            Request number assigned by the new PA, in the form
+            `<SIREN>_<new PA matricule>_<YYYYMMDD>_<NN>_<counter>`.
+          example: "123456789_0999_20261023_01_101500"
+        address:
+          type: string
+          description: |-
+            Billing address being taken over, as it appears in the PPF
+            Annuaire: the SIREN, optionally followed by a suffix (for
+            example `123456789_ACHATS`). It carries no scheme prefix and is
+            not a Peppol ID.
+          example: "123456789"
+        status:
+          type: string
+          description: |-
+            Decision sent to the new PA in the `MOBILITY_RESPONSE`.
+
+              - `ACCP` - Accepted on the requested date.
+              - `ACWC` - Accepted on another effective date.
+              - `RJCT` - Rejected, with motif `REFUS_CLIENT`.
+          enum: ["ACCP", "ACWC", "RJCT"]
+          example: "ACCP"
+        effective_date:
+          type: string
+          format: date
+          description: Agreed effective date of the takeover. Omitted for `RJCT`.
+          example: "2026-11-12"
 
     IdentityUpload:
       type: object
@@ -925,6 +1771,7 @@ components:
               - `back` - Back of an ID card (verso).
               - `page` - Photo page of a passport.
           enum: ["front", "back", "page"]
+          example: "front"
         data:
           type: string
           format: byte
@@ -972,6 +1819,17 @@ components:
           example:
             error: "directory API is only available for live workspaces"
 
+    EntryForbidden:
+      description: |-
+        Access denied. The entry API works in both sandbox and live
+        workspaces.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "access-denied"
+
     NotFound:
       description: The referenced silo entry or party could not be found.
       content:
@@ -983,15 +1841,15 @@ components:
 
     UnprocessableEntity:
       description: |-
-        The request is well-formed but cannot be processed — for example
-        the agreement PDF cannot be generated because the draft party is
-        incomplete, or the uploaded signature failed validation.
+        The request is well-formed but cannot be processed. For example,
+        the registration workflow has not opened the party's onboarding
+        yet.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: "draft party is missing signer details"
+            error: "approval not opened"
 
     InternalServerError:
       description: An unexpected server-side error occurred.

@@ -1,15 +1,98 @@
-  <Accordion title="Is Invopop ready for the September 2026 mandate?">
-    Invopop is an [officially approved Plateforme Agréée](https://www.impots.gouv.fr/je-consulte-la-liste-des-plateformes-agreees) under the DGFiP mandate. Registration, invoicing, and lifecycle status are available today; e-reporting (Flow 10) is in active development. See the [PA hub readiness matrix](/guides/fr-pa) for the current state.
+  <Accordion title="Does Invopop cover the French mandate in force since September 2026?">
+    Invopop is an [officially approved Plateforme Agréée](https://www.impots.gouv.fr/je-consulte-la-liste-des-plateformes-agreees) under the DGFiP mandate. Registration, invoicing, lifecycle status and e-reporting (Flow 10) are available. See the [PA hub](/guides/fr-pa) for the current state.
   </Accordion>
 
   <Accordion title="What GOBL addons are required for France PA?">
-    The base [FR tax regime](https://docs.gobl.org/regimes/fr) plus the EN 16931 profile. For Peppol delivery, `peppol-bis-v3`. The forthcoming `fr-ctc-flow10-v1` addon covers e-reporting payloads — separate from the e-invoicing flow.
+    The base [FR tax regime](https://docs.gobl.org/regimes/fr) plus the EN 16931 profile. For Peppol delivery, `peppol-bis-v3`. The [`fr-ctc-flow10-v1`](https://docs.gobl.org/addons/fr-ctc-flow10-v1) addon covers e-reporting payloads — separate from the e-invoicing flow.
   </Accordion>
 
   <Accordion title="Is a self-billed invoice a different document type in France?">
     No. Most Peppol countries treat self-billing as a document type of its own, but France models it as a **standard invoice** with the `untdid-document-type` extension set to `389`. In GOBL you never set the code yourself: add the `self-billed` tag and the [`fr-ctc-flow2-v1`](https://docs.gobl.org/addons/fr-ctc-flow2-v1#standard-self-billed) add-on applies it automatically. See [Self-billing](/guides/fr-pa-invoicing#self-billing) for the full flow.
   </Accordion>
 
+  <Accordion title="How do I send a debit note in France?">
+    A debit note that is subject to VAT and carries all the mandatory invoice information is sent as a regular invoice: set `type` to `standard` and the [`fr-ctc-flow2-v1`](https://docs.gobl.org/addons/fr-ctc-flow2-v1) add-on sets `untdid-document-type` to `380`. Don't use `corrective` (`384`) unless the document corrects a previous invoice. A debit note that isn't an invoice is out of scope, so there is nothing to send. See the [debit note example](/guides/fr-pa-invoicing#pa-b2b-debit-note-treated-as-invoice).
+  </Accordion>
+
+  <Accordion title="Why was my VAT-exempt invoice never sent to the PPF?">
+    Transactions exempt under articles 261 to 261 E of the CGI — insurance, medical care, education and the rest of that range — sit outside the e-invoicing mandate, and the PPF rejects them if you deposit one. When an invoice's whole VAT breakdown is exempt and carries a `VATEX-FR-CGI261*` code, Invopop records it but sends no F1 and raises no lifecycle status, and the dashboard shows it as <Badge color="blue">Exempt</Badge>. Keep issuing the invoice to your customer as usual. An invoice that mixes exempt and taxable lines is still sent normally, and so is `VATEX-FR-FRANCHISE`. See [VAT-exempt invoices](/guides/fr-pa-invoicing#vat-exempt-invoices).
+  </Accordion>
+
   <Accordion title="How many pops does a B2B e-invoice through France PA cost?">
     Each invoice or lifecycle status sent through France PA costs **5 pops**: 1 pop for the conversion to UBL/CII, 2 pops to send it over Peppol, 1 pop to forward it to the PPF, and 1 pop for the silo entry. See [Pops & pricing](/get-started/pricing) for how pops work.
   </Accordion>
+
+  <Accordion title="What does the record document step check before recording an invoice?">
+    Before an invoice is recorded, the record step (**Record outgoing document for e-invoicing** when sending, **Record incoming document for e-invoicing** when receiving) validates both parties. Which checks apply depends on the party's role in the workflow.
+
+    Your party is the one the workflow acts for: the supplier when sending, the customer when receiving, swapped on a self-billed invoice. It is not looked up in the Annuaire. It must be registered with Invopop through the France app and approved, otherwise the invoice is **Rejected**.
+
+    The other party is checked against the Annuaire:
+
+    | Workflow | Annuaire state | Outcome |
+    |---|---|---|
+    | Receiving | The SIREN is unknown to the Annuaire | **Rejected** |
+    | Receiving | The SIREN has a record in the Annuaire | **Accepted** |
+    | Sending | The SIREN has no entry of its own, and the Annuaire doesn't know the SIREN | **Rejected** |
+    | Sending | The SIREN has no entry of its own, but the Annuaire knows the SIREN | **Accepted** |
+    | Sending | The SIREN's only entry is the PPF's default line (matricule `9998`) | **Accepted** |
+    | Sending | The party's `0225` peppol endpoint matches one of the SIREN's entries | **Accepted** |
+    | Sending | The party's `0225` peppol endpoint matches none of the SIREN's entries | **Rejected** |
+
+    Sandbox invoices skip the Annuaire check on the other party.
+  </Accordion>
+
+  <Accordion title="What should I do if the customer isn't registered in the Annuaire?">
+    Don't block the sale. An exchange where only one party has an
+    effective Annuaire entry is a
+    [non-regulated flow](/guides/fr-pa#key-concepts): it leaves
+    e-invoicing (flux 2) and is covered by
+    [e-reporting](/guides/fr-pa-reporting) (flux 10) instead.
+
+    In practice:
+
+    * Run a [Directory lookup](/guides/fr-lookup) against the
+      customer's SIREN before you generate the invoice — ideally in a
+      separate validation workflow run against customer data, so you
+      can prompt them to fix their registration ahead of time.
+    * If the SIREN has no effective entry, route the invoice through
+      your reporting workflow rather than the PA send workflow.
+    * If it slips through, the send workflow degrades rather than
+      failing: the **Verify document can be sent** step branches and
+      forwards the invoice to the PPF as *déposée – non transmise*.
+
+    A missing entry is common and not necessarily an error. A SIREN
+    visible in the public
+    [annuaire-entreprises](https://annuaire-entreprises.data.gouv.fr)
+    registry is not the same as an effective entry in the DGFiP
+    Annuaire, which only covers entities in scope of the mandate. It
+    can also be absent because the buyer hasn't yet appointed a PA, or
+    because their tax records don't match.
+  </Accordion>
+
+  <Accordion title="Should I check the Annuaire at order time or at invoice time?">
+    Both, for different reasons. A lookup at order or onboarding time
+    is a data-quality check: it lets you warn the customer and get
+    their SIREN or PA sorted before invoicing. A lookup at invoice
+    time is the one that decides the flow, because registrations are
+    added and withdrawn continuously and a party found at checkout may
+    no longer be routable days later (and vice versa).
+
+    Treat the early result as advisory, resolve again at generation,
+    and store the resolved electronic address on the transaction —
+    the routing address isn't always the bare SIREN. See
+    [Directory lookup](/guides/fr-lookup).
+  </Accordion>
+<Accordion title="How do I know whether an invoice is B2G?">
+  You don't decide it yourself. When the invoice is recorded, Invopop looks the customer up in the Annuaire: a party whose line is routed to Chorus Pro is a public entity, and the invoice is marked B2G. The **Is B2G?** workflow step reads that answer and branches to **Send to Chorus Pro** instead of Peppol. See the [public sector guide](/guides/fr-pa-b2g).
+</Accordion>
+<Accordion title="Do I need a Chorus Pro account to invoice French public entities?">
+  Not if your company has a French SIREN and is registered in the Annuaire through Invopop. Invopop holds the connection with Chorus Pro, so B2G invoices use the same [send workflow](/guides/fr-pa-b2g#setup) as any other French invoice. Only foreign entities without a French SIREN still go through the standalone [Chorus Pro app](/apps/choruspro-france), which requires Chorus Pro credentials.
+</Accordion>
+<Accordion title="Where do I put the service code and the numéro d'engagement on a B2G invoice?">
+  The service code (*code service* or *code routage*) is a `private-id` identity on the customer, and the commitment number (*numéro d'engagement juridique*) is the purchase order reference in `ordering.purchases[0].code`. Both are supplied by the public entity. The [public sector guide](/guides/fr-pa-b2g#what-a-public-buyer-needs) lists every field.
+</Accordion>
+
+<Accordion title="Which UBL format do I use for B2G invoices?">
+  UBL France Extended (`peppol-fr-extended`). The CIUS profile (`peppol-fr-cius`) allows only one buyer identifier, so an invoice carrying both the customer's SIRET and a service code fails with `UBL-SR-16`. The [public sector workflow](/guides/fr-pa-b2g) generates Extended for every invoice, B2B included.
+</Accordion>

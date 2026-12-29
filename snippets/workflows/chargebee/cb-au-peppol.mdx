@@ -1,0 +1,181 @@
+export const chargebeeCbAuPeppolWorkflow = {
+    "name": "Chargebee Peppol invoice (AU)",
+    "description": "Sync from Chargebee and send via Peppol to AU customers",
+    "schema": "bill/invoice",
+    "steps": [
+        {
+            "id": "72fab0fb-f54c-11f1-8a9a-9200076c507e",
+            "name": "Import document from Chargebee",
+            "provider": "chargebee.import"
+        },
+        {
+            "id": "72fd2680-f54c-11f1-bafb-9200076c507e",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "72fd270c-f54c-11f1-b495-9200076c507e",
+            "name": "Download PDF from Chargebee",
+            "provider": "chargebee.pdf.download"
+        },
+        {
+            "id": "72fd2748-f54c-11f1-8697-9200076c507e",
+            "name": "Modify silo entry",
+            "provider": "silo.modify",
+            "summary": "Add `peppol-pint-v1` addon",
+            "config": {
+                "addons": [
+                    "peppol-pint-v1"
+                ],
+                "sign": false
+            }
+        },
+        {
+            "id": "72fd276e-f54c-11f1-b8f0-9200076c507e",
+            "name": "Sign envelope",
+            "provider": "silo.close"
+        },
+        {
+            "id": "72fd2799-f54c-11f1-a8cd-9200076c507e",
+            "name": "Generate UBL document",
+            "provider": "ubl.generate",
+            "summary": "Peppol PINT A-NZ",
+            "config": {
+                "attach_invoice_pdf": true,
+                "doc_type": "pint-aunz-invoice-v1",
+                "private": false
+            }
+        },
+        {
+            "id": "72fd27bb-f54c-11f1-8a8e-9200076c507e",
+            "name": "Send Peppol document",
+            "provider": "peppol.send"
+        },
+        {
+            "id": "72fd27d8-f54c-11f1-bca3-9200076c507e",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `sent`{.state .sent}",
+            "config": {
+                "state": "sent"
+            }
+        },
+        {
+            "id": "72fd27f6-f54c-11f1-98fb-9200076c507e",
+            "name": "Update Chargebee",
+            "provider": "chargebee"
+        }
+    ],
+    "rescue": [
+        {
+            "id": "72fd2814-f54c-11f1-be9d-9200076c507e",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        },
+        {
+            "id": "72fd2831-f54c-11f1-aa7e-9200076c507e",
+            "name": "Update Chargebee",
+            "provider": "chargebee"
+        }
+    ]
+};
+
+```json Chargebee Peppol invoice (AU) workflow
+{
+    "name": "Chargebee Peppol invoice (AU)",
+    "description": "Sync from Chargebee and send via Peppol to AU customers",
+    "schema": "bill/invoice",
+    "steps": [
+        {
+            "id": "72fab0fb-f54c-11f1-8a9a-9200076c507e",
+            "name": "Import document from Chargebee",
+            "provider": "chargebee.import"
+        },
+        {
+            "id": "72fd2680-f54c-11f1-bafb-9200076c507e",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `processing`{.state .processing}",
+            "config": {
+                "state": "processing"
+            }
+        },
+        {
+            "id": "72fd270c-f54c-11f1-b495-9200076c507e",
+            "name": "Download PDF from Chargebee",
+            "provider": "chargebee.pdf.download"
+        },
+        {
+            "id": "72fd2748-f54c-11f1-8697-9200076c507e",
+            "name": "Modify silo entry",
+            "provider": "silo.modify",
+            "summary": "Add `peppol-pint-v1` addon",
+            "config": {
+                "addons": [
+                    "peppol-pint-v1"
+                ],
+                "sign": false
+            }
+        },
+        {
+            "id": "72fd276e-f54c-11f1-b8f0-9200076c507e",
+            "name": "Sign envelope",
+            "provider": "silo.close"
+        },
+        {
+            "id": "72fd2799-f54c-11f1-a8cd-9200076c507e",
+            "name": "Generate UBL document",
+            "provider": "ubl.generate",
+            "summary": "Peppol PINT A-NZ",
+            "config": {
+                "attach_invoice_pdf": true,
+                "doc_type": "pint-aunz-invoice-v1",
+                "private": false
+            }
+        },
+        {
+            "id": "72fd27bb-f54c-11f1-8a8e-9200076c507e",
+            "name": "Send Peppol document",
+            "provider": "peppol.send"
+        },
+        {
+            "id": "72fd27d8-f54c-11f1-bca3-9200076c507e",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `sent`{.state .sent}",
+            "config": {
+                "state": "sent"
+            }
+        },
+        {
+            "id": "72fd27f6-f54c-11f1-98fb-9200076c507e",
+            "name": "Update Chargebee",
+            "provider": "chargebee"
+        }
+    ],
+    "rescue": [
+        {
+            "id": "72fd2814-f54c-11f1-be9d-9200076c507e",
+            "name": "Set state",
+            "provider": "silo.state",
+            "summary": "Set state to `error`{.state .error}",
+            "config": {
+                "state": "error"
+            }
+        },
+        {
+            "id": "72fd2831-f54c-11f1-aa7e-9200076c507e",
+            "name": "Update Chargebee",
+            "provider": "chargebee"
+        }
+    ]
+}
+```

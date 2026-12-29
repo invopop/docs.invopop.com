@@ -1,18 +1,18 @@
 ---
 title: "Chargebee guide"
 sidebarTitle: "Overview"
-description: "Import and process invoices and credit notes from Chargebee"
+description: "Import and process invoices, credit notes and payments from Chargebee"
 ---
 
 import WorkflowExample from '/snippets/workflows/chargebee/cb-invoice.mdx'
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
-import { chargebeeCbInvoiceWorkflow } from '/snippets/workflows/chargebee/cb-invoice-data.mdx';
+import { chargebeeCbInvoiceWorkflow } from '/snippets/workflows/chargebee/cb-invoice.mdx';
 
 ## Introduction
 
 [Chargebee](https://www.chargebee.com/) is a subscription management and billing platform designed for businesses that rely on recurring revenue. It automates tasks like subscription billing, invoicing, payment processing, and revenue recognition.
 
-Invopop's Chargebee app lets you issue locally compliant electronic invoices and credit notes from Chargebee.
+Invopop's Chargebee app lets you issue locally compliant electronic invoices and credit notes from Chargebee, and optionally report the payments and refunds collected against them.
 
 ## How it works
 
@@ -30,10 +30,10 @@ The Invopop Chargebee app will subscribe to new incoming invoices and credit not
 
 Once an invoice or credit note is stored, the app will create a job on the configured workflow.
 
-Any updates and, importantly, error messages will be posted to Chargebee automatically, in the comment section of the invoice or credit note. We also recommend configuring workflows to send notifications via Slack or email to ensure any issues can be addressed quickly.
+Any updates and, importantly, error messages will be posted to Chargebee automatically, in the comment section of the invoice or credit note (or of the transaction, for [imported payments](#importing-payments)). We also recommend configuring workflows to send notifications via Slack or email to ensure any issues can be addressed quickly.
 
 <Frame caption="Invopop's output in Chargebee">
-  ![chargebee invoice](/assets/guides/chargebee-invoice.png)
+  <img src="/assets/guides/chargebee-invoice.png" alt="chargebee invoice" />
 </Frame>
 
 ## Setup
@@ -76,6 +76,8 @@ This guide assumes that you already have a Chargebee site configured and using P
     - **Supplier:** The supplier that will issue the invoices. You can select the one you created earlier.
     - **Workflow:** The workflow that will process the invoices. You can select the one you created earlier.
     - **Ignore Chargebee's invoice codes:** If `true`, the app will ignore the invoice numbers set by Chargebee and let the workflow assign them instead. In special cases, such as Portugal and Colombia, invoice codes are regulated, and this setting should be set to `true`.
+    - **Import payments:** If enabled, payments and refunds are imported too, as GOBL payments. See [Importing payments](#importing-payments) for what this requires.
+    - **Payment workflow:** The workflow that will process payments, shown when **Import payments** is enabled. Leave it empty to use the invoice workflow.
     - **Exclude customers by default:** If enabled, Invopop will not process a customer's invoices unless the `cf_invopop_include` custom field is present and set to `true` on that customer. This is the recommended way to allowlist a subset of customers — see [Controlling which customers are processed](#controlling-which-customers-are-processed) below.
 
     Some countries require specific codes set on tax-exempt invoices. If you're in one of these countries, you'll see the following fields:
@@ -123,18 +125,33 @@ This guide assumes that you already have a Chargebee site configured and using P
       />
     </Frame>
     <Tip>
-      Currently, Invopop listens to the "Invoice Generated" and the "Credit Note Created" events. However, we recommend that you configure your webhook to send "All events" to ensure that the integration will work in the future if we need to listen to other events.
+      Currently, Invopop listens to the "Invoice Generated" and the "Credit Note Created" events, plus "Payment Succeeded" and "Payment Refunded" when **Import payments** is enabled. We recommend that you configure your webhook to send "All events" to ensure that the integration will work in the future if we need to listen to other events.
     </Tip>
   </Step>
 </Steps>
 
 You are now ready to start importing invoices and credit notes from Chargebee. The app will automatically create GOBL invoices and add them to your Invopop account. The invoices will then be processed using the workflow you set up.
 
+## Tax names
+
+The app reads each invoice's tax category from the **Tax name** configured in your Chargebee account. Chargebee treats this as a free-text field, so many users set it to the local name of the tax in their country, such as `MwSt`, `BTW`, or `TVA`.
+
+If the tax name matches the code of a category in the supplier's [GOBL tax regime](https://docs.gobl.org/regimes), such as `VAT`, `GST`, or `HST`, the app uses that category. Otherwise, it falls back to the main tax category of your account's country.
+
+To change a tax name in Chargebee, go to **Settings** → **Configure Chargebee** → **Taxes**, select the country, and edit the tax. See Chargebee's [Configuring Taxes](https://www.chargebee.com/docs/billing/2.0/taxes/tax) guide for details.
+
+<Warning>
+  In regimes with more than one tax category, such as Canada or Brazil, a tax with an unrecognized name is imported under the regime's main category. Name each tax in Chargebee after its exact category code so it's imported under the right one.
+</Warning>
+
 ## Country guides
 
 Depending on where your customers are located, you'll need a different workflow to comply with local e-invoicing requirements. Each country guide covers the recommended workflow template, video walkthrough, and key custom fields:
 
 <CardGroup cols={2}>
+  <Card title="Australia" icon="https://assets.invopop.com/flags/au.svg" href="/guides/cb-australia">
+    Send Peppol PINT A-NZ invoices to Australian customers by their ABN.
+  </Card>
   <Card title="Belgium" icon="https://assets.invopop.com/flags/be.svg" href="/guides/cb-belgium">
     Send Peppol BIS invoices with the Chargebee PDF attached, with automatic participant ID lookup.
   </Card>
@@ -147,7 +164,30 @@ Depending on where your customers are located, you'll need a different workflow 
   <Card title="Germany" icon="https://assets.invopop.com/flags/de.svg" href="/guides/cb-germany">
     Generate ZUGFeRD hybrid PDFs for B2B or XRechnung documents for B2G.
   </Card>
+  <Card title="Romania" icon="https://assets.invopop.com/flags/ro.svg" href="/guides/cb-romania">
+    Send invoices to ANAF through RO e-Factura and attach the official XML it returns.
+  </Card>
 </CardGroup>
+
+## Importing payments
+
+Some countries require you to report when an invoice is paid, not just when it is issued. To support this, the app can import Chargebee payments and refunds as [GOBL payments](https://docs.gobl.org/draft-0/bill/payment). This is off by default and needs two switches:
+
+1. Enable **Import payments** in the app's configuration, and optionally choose a **Payment workflow**.
+2. Enable the "Payment Succeeded" and "Payment Refunded" events on your Chargebee webhook (already the case if it sends "All events").
+
+Payments are processed by the **Payment workflow** or, if you leave it empty, by the invoice workflow, including any assigned with the `cf_invopop_workflow` custom field. Whichever workflow processes payments must accept them: one whose schema is `bill/invoice` stops payments with a `schema-mismatch` error.
+
+How Chargebee payments become GOBL payments:
+
+- **One payment per document.** A Chargebee transaction that settles several invoices is imported as one payment for each invoice, each with the amount applied to it.
+- **Refunds** settle the credit note they were issued against, and are imported as a payment with the line marked as a refund.
+- **Link to the invoice.** The payment references the invoice it pays by UUID, series and number, and links to it in the Console, even if the payment is imported before the invoice. If you use **Ignore Chargebee's invoice codes** and the payment arrives before Invopop has numbered the invoice, the payment can't reference its number and the import fails; retry the job once the invoice has been processed.
+- **VAT split.** Chargebee doesn't split payments by tax rate, so the app splits each payment across the invoice's VAT rates in proportion to their weight in its total. Partial payments are split the same way.
+- **No PDF.** Chargebee doesn't generate PDFs for payments, so the **Download PDF from Chargebee** step skips them, as does **Update invoice details**.
+- **Comments.** Import results and errors are posted as comments on the Chargebee transaction rather than on the invoice.
+
+Payments only reach Invopop if the customer's invoices do: the same business entity and customer include/exclude rules apply.
 
 ### Controlling which customers are processed
 
@@ -213,7 +253,10 @@ The following prefixes are used to map custom fields from Chargebee to GOBL (all
 | `cf_gobl_customer_inbox_`    | Customer inbox             | `cf_gobl_customer_inbox_it_sdi_pec`       |
 | `cf_gobl_item_`              | Item extension             | `cf_gobl_item_br_nfse_service`            |
 | `cf_gobl_line_vat_`          | VAT extension              | `cf_gobl_line_vat_pt_saft_exemption`      |
+| `cf_gobl_note_`              | Invoice note with that key | `cf_gobl_note_reason`                     |
 | `cf_gobl_purchase_identity_` | Ordering purchase identity | `cf_gobl_purchase_identity_CIG`           |
+
+Set invoice notes on the Customer to add them to all its invoices, or on a Subscription for that subscription's invoices only. When both set the same key, the Subscription value wins. Formats that read a note key pick it up from there: for example, FatturaPA writes `reason` notes to `Causale`.
 
 <Note>
   In addition to using custom fields, you can also set GOBL data as [metadata in Chargebee](https://www.chargebee.com/docs/2.0/metadata.html). When using metadata, underscores must be replaced with hyphens, and the `cf-` prefix can be omitted.
@@ -225,11 +268,15 @@ The following prefixes are used to map custom fields from Chargebee to GOBL (all
 
 In addition to the prefixes above, the following keys can be used to set specific GOBL fields:
 
-| Key                | Description                           | Type             |
-| ------------------ | ------------------------------------- | ---------------- |
-| `cf_gobl_tags`     | Invoice tags (comma-separated list)   | Single line text |
-| `cf_gobl_addons`   | Invoice addons (comma-separated list) | Single line text |
-| `cf_gobl_ordering` | Invoice ordering (full JSON)          | Single line text |
+| Key                     | Description                                                       | Type             |
+| ----------------------- | ----------------------------------------------------------------- | ---------------- |
+| `cf_gobl_tags`          | Invoice tags (comma-separated list)                               | Single line text |
+| `cf_gobl_addons`        | Invoice addons (comma-separated list)                             | Single line text |
+| `cf_gobl_line_cost`     | Line buyer accounting reference (cost)                            | Single line text |
+| `cf_gobl_ordering`      | Invoice ordering (full JSON)                                      | Single line text |
+| `cf_gobl_ordering_code` | Buyer reference, such as a Leitweg-ID (plain text, no JSON)        | Single line text |
+
+`cf_gobl_ordering` and `cf_gobl_ordering_code` can be set on the customer or on the subscription; a subscription's value overrides the customer's. If both are set on the same customer or subscription, `cf_gobl_ordering_code` replaces any `code` in the JSON, and the rest of the JSON is kept.
 
 Finally, you can use the following custom fields to choose which customer's invoices Invopop should import and which ones we shouldn't, or to route specific customers to a different workflow:
 
@@ -267,11 +314,11 @@ By default, a customer's invoices are imported unless `cf_invopop_exclude` is se
 
 The [Custom Fields & Metadata](#custom-fields-metadata) section above covers data flowing _into_ GOBL. The **Update invoice details** step does the reverse: it writes values produced during your workflow back onto the originating Chargebee document. A typical use case is recording the official reference number returned by a tax authority — for example, the Polish KSeF number — into a Chargebee custom field so it stays visible and searchable in Chargebee.
 
-For invoices, the resolved values are written through Chargebee's [`update_details`](https://apidocs.chargebee.com/docs/api/invoices?lang=curl#update_invoice_details) endpoint. Credit notes can't be updated in Chargebee, so for them the same values are recorded as a comment on the credit note instead.
+The values are stored as **custom fields** (keys starting with `cf_`) on the document: invoices are written through Chargebee's [`update_details`](https://apidocs.chargebee.com/docs/api/invoices?lang=curl#update_invoice_details) endpoint, and credit notes through the [`update`](https://apidocs.chargebee.com/docs/api/credit_notes/update-credit-note-details?lang=curl) endpoint.
 
-<Note>
-  Today this step is geared towards **custom fields** (keys starting with `cf_`), but field keys are sent to Chargebee verbatim, so other `update_details` parameters can be targeted as well.
-</Note>
+<Warning>
+  Custom fields must be defined on the corresponding entity (Invoices and/or Credit Notes) in your Chargebee site under **Settings** → **Configure Chargebee** → **Custom Fields** before the step runs. Chargebee silently ignores fields that are not defined on the entity: the step will report success, but nothing will be written.
+</Warning>
 
 ### Configuration
 
@@ -281,7 +328,7 @@ Add the **Update invoice details** step to your workflow (its provider is `charg
 - **Value** — an [expr](https://expr-lang.org/) expression, evaluated against the full GOBL envelope (both `head` and `doc`). Document extensions are available under `doc.ext[...]`, while values added by earlier steps — such as the confirmation numbers returned by a tax authority — are stored as stamps under `head.stamps` and can be looked up with expr's `find()` function. To set a static value, use a literal string such as `"invopop"`.
 
 <Frame caption="Configuring the Update invoice details step">
-  ![Update invoice details step configuration](/assets/guides/cb_update_invoice_details.png)
+  <img src="/assets/guides/cb_update_invoice_details.png" alt="Update invoice details step configuration" />
 </Frame>
 
 For example, to write the Polish KSeF number into the `cf_ksef_number` custom field, set the value to:
@@ -322,7 +369,7 @@ The value you want to write must already exist in the envelope by the time this 
 Once the workflow runs, the resolved value appears on the invoice's custom fields in Chargebee:
 
 <Frame caption="The KSeF number written back to the Chargebee invoice">
-  ![Custom field populated on a Chargebee invoice](/assets/guides/cb_updated_custom_field.png)
+  <img src="/assets/guides/cb_updated_custom_field.png" alt="Custom field populated on a Chargebee invoice" />
 </Frame>
 
 ---

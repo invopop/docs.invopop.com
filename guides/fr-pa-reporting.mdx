@@ -6,15 +6,13 @@ description: Periodic e-reporting (Flux 10) of B2C and non-regulated B2B transac
 
 import FranceResources from '/snippets/tables/france-resources.mdx';
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
-import SendWorkflow from '/snippets/workflows/fr/fr-reporting-send.mdx';
-import RecordWorkflow from '/snippets/workflows/fr/fr-reporting-record.mdx';
-import { frReportingSendWorkflow } from '/snippets/workflows/fr/fr-reporting-send-data.mdx';
-import { frReportingRecordWorkflow } from '/snippets/workflows/fr/fr-reporting-record-data.mdx';
+import SendWorkflow, { frReportingSendWorkflow } from '/snippets/workflows/fr/reporting-send.mdx';
+import RecordWorkflow, { frReportingRecordWorkflow } from '/snippets/workflows/fr/reporting-record.mdx';
 import FAQ from '/snippets/faqs/fr/composers/guide-pa-reporting.mdx';
 
 E-reporting covers everything that is out of scope for regulated e-invoicing (B2C sales, cross-border B2B, and any flow where one party is not registered in the Annuaire). Instead of routing each invoice individually, you **record** each invoice and payment, Invopop generates a Flux 10 XML for each reporting window, and sends it to the PPF.
 
-Reports use the [fr-ctc-flow10-v1](https://docs.gobl.org/addons/fr-ctc-flow10-v1) add-on.
+Invoices and payments must declare the [fr-ctc-flow10-v1](https://docs.gobl.org/addons/fr-ctc-flow10-v1) add-on in `$addons`: GOBL applies the Flux 10 rules when the document is built, and the record step rejects documents that don't carry the add-on.
 
 ## Sub-flows
 
@@ -27,13 +25,37 @@ Each recorded document is classified into one of four sub-flows based on supplie
 | `10.3` | Domestic B2C invoices         |
 | `10.4` | Domestic B2C payments         |
 
+## Reporting windows
+
+Records are grouped into reporting windows, and each window gets one report. Reports are kept separate per declarant SIREN, per kind (transactions `tx` and payments `py`) and per role (seller or buyer). Windows follow Paris time.
+
+The cadence depends on the declarant's [VAT regime](#picking-a-vat-regime-at-supplier-registration):
+
+| VAT regime | Transactions | Payments |
+|---|---|---|
+| `real_normal_monthly` (default) | 10-day | Monthly |
+| `real_normal_quarterly` | Monthly | Monthly |
+| `simplified` | Monthly | Monthly |
+| `vat_franchise` | Two-month | Two-month |
+
+Each window has a name, which is also the format of the [`window` argument](#triggering-a-report-manually):
+
+| Cadence | Windows | Names |
+|---|---|---|
+| 10-day | 1–10, 11–20, and 21 to the end of the month | `2026-SEP-1`, `2026-SEP-2`, `2026-SEP-3` |
+| Monthly | The calendar month | `2026-SEP-1` |
+| Two-month | January–February, March–April, and so on to November–December | `2026-JAN-1`, `2026-MAR-1` (there is no `2026-AUG-1`) |
+
+### Which window a document goes into
+
+A document goes into the window that holds the later of two dates: the moment it is recorded and its issue date. A late document, even one that is months old, is reported in the next report instead of being left out, while a future-dated one waits for the window of its issue date. Re-recording a document keeps the window it was first given.
 
 ## Recording workflow
 
 Every invoice and payment that requires reporting goes through a single **Record** workflow. The action looks at the supplier and customer SIRENs and files the document into the right sub-flow (10.1 to 10.4) ready for the next report.
 
 
-  <Card iconType="duotone" title="PPF record document for reporting" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-fr-reporting-record" horizontal>
+  <Card iconType="duotone" title="PPF record document for reporting" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-reporting-record" horizontal>
     Add to my workspace →
   </Card>
 <Tabs>
@@ -93,11 +115,48 @@ Lines using `exempt`, `reverse-charge`, `intra-community`, `export`, or `outside
 
 The `key` must match the rate used on the line. Lines on `standard` or `zero` rates do not need a note.
 
+### Correcting a recorded document
+
+To correct a recorded document, **re-record** it by running the record workflow again on the same silo entry, which updates the record and keeps its window. To remove it, **unrecord** it with the `gov-fr.reporting.unrecord` action, which deletes the record. Whether you can do either depends on the [status](#reading-generated-reports) of the report holding the document:
+
+| Report holding the document | Re-record | Unrecord | How to fix |
+|---|---|---|---|
+| <Badge color="gray">Generated</Badge> | Yes | Yes | Re-record or unrecord, then [generate the window's report again](#triggering-a-report-manually). |
+| <Badge color="red">Rejected</Badge> | Yes | Yes | Re-record or unrecord, then [generate the window's report again](#triggering-a-report-manually). |
+| <Badge color="blue">Submitted</Badge> | No | No | Wait for the answer. If the PPF rejects the report, fix it as above. |
+| <Badge color="green">Filed</Badge> | No | No | Issue a credit note and record it. |
+
+A credit note for an accepted report goes into its own window, picked [the same way as any document](#which-window-a-document-goes-into), and is reported as part of that window's normal report, not as a corrective of the original report.
+
+#### Examples
+
+These examples use 10-day windows, so `2026-SEP-1` runs from 1 to 10 September and `2026-SEP-2` from 11 to 20 September.
+
+<AccordionGroup>
+  <Accordion title="The PPF rejected the report">
+    An invoice recorded on 4 September goes into `2026-SEP-1`. The window's report is generated and sent after 10 September, and the PPF rejects it because of an error on the invoice. Depending on what you want to do with the invoice:
+
+    - **Correct it:** fix the invoice and run the record workflow again. The record keeps `2026-SEP-1` and leaves the rejected report.
+    - **Remove it from the report:** unrecord it with the `gov-fr.reporting.unrecord` action.
+
+    Either way, then run the send workflow with `window` set to `2026-SEP-1` to generate and send a new initial report for the window.
+  </Accordion>
+  <Accordion title="The PPF accepted the report">
+    The `2026-SEP-1` report holding an invoice was accepted, and on 15 September you find a wrong amount on it. Re-recording or unrecording the invoice fails. Issue a credit note for the invoice (and a new invoice if needed) and record it: it goes into `2026-SEP-2` and is reported with that window's normal report.
+  </Accordion>
+  <Accordion title="A document was never recorded">
+    An invoice issued on 28 August was never recorded, and you notice on 14 September. Record it then: it goes into `2026-SEP-2`, the window open on 14 September, and is reported with that window.
+  </Accordion>
+  <Accordion title="Unrecord, then record again later">
+    An invoice recorded on 8 September goes into `2026-SEP-1`. On 9 September you unrecord it, so it isn't reported with that window. When you record it again on 12 September, it goes into `2026-SEP-2`. Had you re-recorded it on 9 September instead, it would have stayed in `2026-SEP-1`.
+  </Accordion>
+</AccordionGroup>
+
 ## Submitting reports
 
-A separate workflow bundles the records for a closed reporting window into a single Flux 10 report and sends it to the PPF. Invopop runs it automatically on the cadence set by the VAT regime — you do not need to trigger it.
+A separate workflow bundles the records for a closed reporting window into a single Flux 10 report and sends it to the PPF. Invopop runs it automatically for each window, so you do not need to trigger it. The schedule won't generate a window again that already has a report: after a rejection, [trigger the report manually](#triggering-a-report-manually) for that window. Each scheduled run creates a job with **no silo entry**: the declarant SIREN and the stream being reported travel as job arguments.
 
-<Card iconType="duotone" title="PPF generate and send reporting document" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-fr-reporting-send" horizontal>
+<Card iconType="duotone" title="PPF generate and send reporting document" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=fr-reporting-send" horizontal>
   Add to my workspace →
 </Card>
 <Tabs>
@@ -121,7 +180,50 @@ A separate workflow bundles the records for a closed reporting window into a sin
   />
 </Frame>
 
-You can also trigger this workflow manually against any registered party — useful for testing, or to bring a party up to date after onboarding.
+### Triggering a report manually
+
+You can also run the workflow yourself: useful for testing, to bring a party up to date after onboarding, or to generate a window's report again after a [correction](#correcting-a-recorded-document). There are two ways to tell the workflow which declarant to report:
+
+- **Job arguments** — create the job with no silo entry and pass the SIREN in `args`. This is what the scheduler does.
+- **A silo entry** — run the job against the registered party's silo entry, as any other workflow.
+
+Whichever you choose, the stream being reported is selected the same way:
+
+| Argument | Required | Values |
+|---|---|---|
+| `siren` | Only without a silo entry | The declarant's 9-digit SIREN. Takes precedence over the silo entry when both are given. |
+| `flux-kind` | No | `tx` for transactions, `py` for payments. Falls back to the step configuration. |
+| `role` | No | `seller` or `buyer`. Falls back to the step configuration. |
+| `window` | No | A specific closed window to report, such as `2026-SEP-1`. See below. |
+
+<CodeGroup>
+
+```bash Job arguments
+curl -X POST "https://api.invopop.com/transform/v1/jobs" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workflow_id": "<REPORTING_WORKFLOW_ID>",
+    "args": { "siren": "<SIREN>", "flux-kind": "tx", "role": "seller" }
+  }'
+```
+
+```bash Silo entry
+curl -X POST "https://api.invopop.com/transform/v1/jobs" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workflow_id": "<REPORTING_WORKFLOW_ID>",
+    "silo_entry_id": "<PARTY_SILO_ENTRY_ID>",
+    "args": { "flux-kind": "tx", "role": "seller" }
+  }'
+```
+
+</CodeGroup>
+
+<Note>
+  `window` is for testing and recovery. Name it `YEAR-MONTH-STEP`, as listed under [reporting windows](#reporting-windows). Any window that has closed is accepted. 
+</Note>
 
 
 ### Picking a VAT regime at supplier registration
@@ -131,15 +233,43 @@ If you have a single supplier, or all your suppliers have the same cadence, you 
 For multiple suppliers (whitelabel use cases) where different suppliers have different cadence, pass it as a job argument with key `vat-regime` when creating the job. When not stated, the default is `real_normal_monthly`.
 
 
-| VAT regime | `args.vat-regime` |
-|---|---|
-| Monthly Actual (default) | `real_normal_monthly` |
-| Quarterly Actual | `real_normal_quarterly` |
-| Simplified VAT | `simplified` |
-| Non-Established Taxpayer | `franchise` |
+| VAT regime | French name | `args.vat-regime` |
+|---|---|---|
+| Normal regime, monthly returns (default) | Réel normal mensuel | `real_normal_monthly` |
+| Normal regime, quarterly returns | Réel normal trimestriel | `real_normal_quarterly` |
+| Simplified regime | Réel simplifié | `simplified` |
+| Small-business VAT exemption | Franchise en base | `vat_franchise` |
 
 
-The cadence must match the regime registered with the tax office. If in doubt, check with your local accountant.
+Each regime sets the cadence of the transaction and payment reports. See [reporting windows](#reporting-windows). The cadence must match the regime registered with the tax office. If in doubt, check with your local accountant.
+
+## Disabling reporting
+
+The **Disable party for reporting** step (`gov-fr.reporting.disable`) takes the party off its reporting cadence. 
+
+To also generate a Flux 10 report for the current open window, open the step in the workflow editor and tick the **Generate this window's report** checkbox.
+
+When the checkbox is ticked, each final report runs:
+
+- **From** the start of the open window.
+- **To** the day before the party is disabled. The PPF requires a report period to end before the day it is filed.
+
+<Warning>
+  Invopop only generates these reports: it does not send them to the PPF. Fetch each one with the [reporting endpoints](#reading-whats-filed) and submit it through the party's new PA.
+</Warning>
+
+If a report can't be generated, the step fails with the error and the party stays enabled for reporting, so you can run the job again once the cause is fixed.
+
+<Accordion title="Example: disabling a party on 14 September">
+  A party on `real_normal_monthly` has transactions on 10-day windows and payments on monthly windows. It is disabled on 14 September 2026 with **Generate this window's report** ticked, with invoices and payments recorded since the start of the month, and the `2026-SEP-1` transactions report already generated. The step generates:
+
+  | Stream | Final report |
+  |---|---|
+  | Transactions, seller | 11–13 September |
+  | Payments, seller | 1–13 September |
+
+  The buyer streams have no recorded documents, so they get no report. List the party's periods, download the XML of the two new ones, and submit them through the new PA.
+</Accordion>
 
 ## Reading submitted transactions
 
@@ -178,20 +308,23 @@ Filter the table by **SIREN**, **Period ID**, the **Reporting period** window, o
 
 ## Reading what's filed
 
-Four read endpoints expose submission status and the raw report XML, all scoped to the party's silo entry id:
+These endpoints expose submission status and the raw report XML, all scoped to the party's SIREN. The party's silo entry ID is still accepted in its place.
 
 
-<Badge color="green" size="sm">GET</Badge> `/v1/reports/:silo_entry_id` <br /> 
+<Badge color="green" size="sm">GET</Badge> `/v1/reports/:siren` <br /> 
 Summary per kind (current window, next deadline, last filed report)
  
-<Badge color="green" size="sm">GET</Badge> `/v1/reports/:silo_entry_id/periods` <br />
+<Badge color="green" size="sm">GET</Badge> `/v1/reports/:siren/periods` <br />
 Paginated history of filed periods (filter with `?kind=tx` or `?kind=py`)
 
-<Badge color="green" size="sm">GET</Badge> `/v1/reports/:silo_entry_id/periods/:period_id` <br />
+<Badge color="green" size="sm">GET</Badge> `/v1/reports/:siren/periods/:period_id` <br />
 A single period's metadata
 
-<Badge color="green" size="sm">GET</Badge> `/v1/reports/:silo_entry_id/periods/:period_id/xml` <br />
+<Badge color="green" size="sm">GET</Badge> `/v1/reports/:siren/periods/:period_id/xml` <br />
 The raw report XML sent to the PPF
+
+<Badge color="green" size="sm">GET</Badge> `/v1/reports/:siren/preview?kind=tx` <br />
+The current window's report as it stands, built on the fly and never stored or sent. Useful for testing: pass `kind=py` for payments and `role=buyer` for the buyer stream.
 
 ## FAQ
 

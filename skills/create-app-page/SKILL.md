@@ -14,7 +14,7 @@ Reference implementations, newest first: `apps/france.mdx` (preferred country ap
 `apps/<slug>.mdx` → `/apps/<slug>`:
 
 - **Country umbrella app (preferred for new country apps)**: `<country>.mdx` — `france.mdx`, `poland.mdx`, `argentina.mdx`, `saudi-arabia.mdx`, `spain.mdx`. Invopop is moving to one app per country grouping several regimes.
-- Regime-specific app (legacy direction, still valid when the system name is the brand): `<regime>-<country>.mdx` — `verifactu-spain.mdx`, `dian-colombia.mdx`, `sdi-italy.mdx`, `at-portugal.mdx`.
+- Regime-specific app (legacy direction, still valid when the system name is the brand): `<regime>-<country>.mdx` — `verifactu-spain.mdx`, `sdi-italy.mdx`, `at-portugal.mdx`.
 - Utility / format / integration: `<vendor-or-function>.mdx` — `pdf-generator.mdx`, `email.mdx`, `chargebee.mdx`, `peppol.mdx`.
 
 Renames get a `docs.json` `redirects` entry (e.g. `/apps/ksef-poland` → `/apps/poland`).
@@ -65,13 +65,13 @@ Two-column header: guide cards left, metadata table right.
 	<Tab title="Description">
 		<Columns cols="2">
 			<div class="flex flex-col grow items-center justify-center">
-				<Card title="Register suppliers" icon="https://assets.invopop.com/apps/dian-colombia/icon.svg"
-				  href="/guides/co-dian-supplier" horizontal>
+				<Card title="Register suppliers" icon="https://assets.invopop.com/flags/co.svg"
+				  href="/guides/co-dian-registration" horizontal>
 				  Supplier registration guide ›
 				</Card>
-				<Card title="Issue invoices" icon="https://assets.invopop.com/apps/dian-colombia/icon.svg"
-				  href="/guides/co-dian" horizontal>
-				  Issuing guide ›
+				<Card title="Issue invoices" icon="https://assets.invopop.com/flags/co.svg"
+				  href="/guides/co-dian-invoicing" horizontal>
+				  Invoicing guide ›
 				</Card>
 			</div>
 
@@ -85,14 +85,14 @@ Two-column header: guide cards left, metadata table right.
 ```
 
 - The **empty header row is deliberate** — `styles.css` hides it. Don't drop it.
-- `Category` must match the app's `docs.json` group name (Network / Government / Notify / Format / Document / Storage / Automation / Integrations).
+- `Category` must match the app's `docs.json` group name (Network / Government / Notify / Format / Document / Validation / Storage / Databases / Automation / Integrations).
 - `Scope` = `B2B` / `B2C` / `B2G` comma-joined; format and integration apps drop `Scope` and `Country`. Optional `System` row for the authority platform (`| System | FATOORA (ZATCA) |`).
 - Card body text uses `›` (not `→`): `Supplier registration guide ›`, `View guide ›`.
 - Country umbrella apps use the flag as icon: `https://assets.invopop.com/flags/<cc>.svg`.
 
 Then, in order:
 
-1. **2–4 paragraphs of prose** — what the authority/system is (outbound link, local-language name in italics), whether e-invoicing is mandatory and on what model, how Invopop simplifies it, and any partner/PSP disclosure ("Invopop has partnered with [Plemsi](https://plemsi.com) to issue invoices in Colombia…").
+1. **2–4 paragraphs of prose** — what the authority/system is (outbound link, local-language name in italics), whether e-invoicing is mandatory and on what model, how Invopop simplifies it, and any partner/PSP disclosure ("Invopop has partnered with [Alegra](https://www.alegra.com) … to onboard suppliers and issue documents on their behalf").
 2. **`#### Key features`** — `**Bold label:** Sentence.` bullets. Near-universal first item: `**Workflow automation:**`.
 3. **Guide pointer** — newest shape is a middot-joined list: `Check out the guides below to get started:` then `- [Registration](/guides/fr-pa-registration) · [Invoicing](/guides/fr-pa-invoicing) · [Reporting](/guides/fr-pa-reporting)`.
 4. **`## FAQ`** — always last in the tab, the only `##` on the page:
@@ -127,7 +127,7 @@ Lead-in: `The following workflow actions will be available once you install and 
 		</Card>
 ```
 
-- The `pop-count` div is the step's credit cost (absolutely positioned by `styles.css`). **Omit it entirely for zero-cost actions** (register, wait, cancel, import).
+- The `pop-count` div is the step's credit cost (absolutely positioned by `styles.css`). Copy the value from the app's Actions tab in Access. **Omit it entirely for zero-cost actions** (wait, cancel, unregister). Register actions are **seats**: they charge their pops at registration and again every 30 days, so write them as a monthly figure (`100/mo`, `150/mo` for SII, `50/mo` for the French Annuaire and reporter seats).
 - Card bodies may embed essential input/output in prose (`Generates a unique URL in the \`meta\` property…`). No settings tables or parameter lists — the workflow JSON's `config` and the guides carry configuration detail.
 - Many actions → cluster them under plain-text label lines (`Registration`, `Clearance & Reporting`), not headings.
 
@@ -234,8 +234,8 @@ No `assets/` references — every icon is an absolute CDN URL:
 
 ## Registration (three places, keep in sync)
 
-1. **`docs.json`** — Apps tab, add the slug to the matching group's `pages`, alphabetical within the group. Groups and icons: Network `chart-network`, Government `building-columns`, Notify `bullhorn`, Format `code-compare`, Document `file`, Storage `garage-car`, Automation `clock`, Integrations `plug`.
-2. **`apps/index.mdx`** — add a horizontal `<Card>` in the same category block, alphabetical: `title` = page title, body = page `description` verbatim, `icon` = app SVG or flag, `href` = `/apps/<slug>`.
+1. **`docs.json`** — Apps tab, add the slug to the matching group's `pages`, alphabetical within the group. Groups and icons: Network `chart-network`, Government `building-columns`, Notify `bullhorn`, Format `code-compare`, Document `file`, Validation `badge-check`, Storage `garage-car`, Databases `database`, Automation `clock`, Integrations `plug`.
+2. **`apps/index.mdx`** — add a `<Tile>` in the same category block, alphabetical: `title` = app name, `description` = a few words on what the app does, `href` = `/apps/<slug>`, with an `<img>` child for the app SVG or flag (`width="56"`, with `alt`). Copy a sibling tile.
 3. **Country resources table** — `Apps` row entry (country apps only).
 
 Plus the `app-<regime>` FAQ composer and, if renaming, a `redirects` entry.
