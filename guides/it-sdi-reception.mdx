@@ -201,7 +201,7 @@ Every delivery goes through three stages.
 
 1. **Receive.** SDI posts the invoice to Invopop, which stores the original FatturaPA file and its delivery metadata before doing anything else, then acknowledges the delivery. Once acknowledged, SDI considers the invoice delivered and will not send it again, which is why the original bytes are stored first. Repeat deliveries of the same invoice are recognised by SDI's delivery identifier and never duplicate.
 
-2. **Route.** Invopop reads the addressee's fiscal ID out of the invoice itself and looks it up among the registered companies. On a match, it starts your import workflow in the owning workspace. An invoice addressed to a company nobody registered is held rather than lost, but it is not processed until that is resolved.
+2. **Route.** Invopop reads the addressee's fiscal ID out of the invoice itself and looks it up among the registered companies. On a match, it starts your import workflow in the owning workspace. An invoice addressed to a company nobody registered is held rather than lost. When the company is registered, Invopop releases its held invoices, and they start the import workflow as usual.
 
 3. **Import.** The import step converts the FatturaPA document into a GOBL invoice and creates the entry, attaching the original file exactly as delivered (`sdi-inbound-invoice`), the XML extracted from it for signed deliveries (`sdi-inbound-extracted`), and SDI's delivery metadata (`sdi-inbound-metadata`). SDI's identifier for the invoice is stored in the `sdi-inbound-id` meta key.
 
@@ -249,7 +249,7 @@ The recipient code registration at Agenzia delle Entrate is separate and stays i
 | **Wait for party approval** fails with `approval rejected: …` | A check failed when the company confirmed, for example on the ID document. Run the registration workflow again, and the company completes a new onboarding. |
 | **Wait for party approval** fails with `the party changed after approval …` | The party was edited after it was approved. Run the registration workflow again. |
 | The onboarding link says it is not valid | A newer run of the registration workflow replaced it, or the party's fiscal ID changed. Use the link in the entry's `approval-link` meta, and run the registration workflow again if the fiscal ID changed. |
-| An expected invoice never arrives | The company was not registered before the delivery, so the invoice is being held, or the supplier addressed it to a different recipient code. Check the company's reception settings at the tax authority. |
+| An expected invoice never arrives | The company is not registered in Invopop, so the invoice is being held, or the supplier addressed it to a different recipient code. [Register the company](#register-a-company) to release its held invoices. If it is already registered, check its reception settings at the tax authority. |
 | The import step fails with `KO` | The document has a structure the converter does not handle yet. The original file is retained, so the import can be replayed after a fix. |
 
 ## FAQ
