@@ -326,6 +326,7 @@ For single-regime countries, country-level operations or tech content goes into 
 | `guides/au-receiving.mdx` | `au/composers/guide-peppol-receiving.mdx` |
 | `faq/belgium.mdx` | `be/composers/page-faq.mdx` |
 | `compliance/belgium.mdx` | `be/composers/page-compliance.mdx` |
+| `guides/be-registration.mdx` | `be/composers/guide-peppol-supplier.mdx` |
 | `guides/be-peppol.mdx` | `be/composers/guide-peppol-invoicing.mdx` |
 | `guides/cb-belgium.mdx` | `be/composers/guide-peppol-invoicing.mdx` |
 | `faq/brazil.mdx` | `br/composers/page-faq.mdx` |
