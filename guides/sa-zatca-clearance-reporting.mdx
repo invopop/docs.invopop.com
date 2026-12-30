@@ -23,7 +23,7 @@ Saudi Arabia runs two e-invoicing flows, and both are driven by the **same GOBL 
 
 ## Sending
 
-The send workflow claims the next ICV, builds and hashes the UBL document, signs it and generates the QR (for simplified invoices), submits to ZATCA and then stores the final XML and QR back on the silo entry.
+The send workflow claims the next ICV (or re-uses the one the invoice already has), builds and hashes the UBL document, signs it and generates the QR (for simplified invoices), submits to ZATCA and then stores the final XML and QR back on the silo entry.
 
 ### How it works
 
@@ -68,7 +68,7 @@ Issued invoices can't be cancelled or edited once cleared or reported. Correctio
 
 The ZATCA invoices dashboard lists every invoice the workspace has sent to ZATCA, newest first, so you can follow the cleared and reported chain at a glance. 
 
-Each row surfaces the chain values ZATCA mandates: Supplier Tax Code, Identity Code, Identity Scheme, Invoice Counter, Silo Entry, the document Hash (each invoice's hash seeds the next invoice's PIH, linking the documents into a tamper-evident chain), the Invoice ID, Previous Invoice ID and Created at timestamp. In sandbox, an extra Environment column follows the silo entry, separating Simulation from Developer invoices.
+Each row surfaces the chain values ZATCA mandates: Supplier Tax Code, Identity Code, Identity Scheme, Invoice Counter, Silo Entry, the [State](#invoice-states), the document Hash (each invoice's hash seeds the next invoice's PIH, linking the documents into a tamper-evident chain), the Invoice ID, Previous Invoice ID and Created at timestamp. In sandbox, an extra Environment column follows the Hash, separating Simulation from Developer invoices.
 
 <Note>
   Rows with an empty **Silo Entry** are the compliance sample invoices Invopop submits during [registration](/guides/sa-zatca-registration) to obtain the Production CSID. They advance the chain but do not have a silo entry.
@@ -77,6 +77,17 @@ Each row surfaces the chain values ZATCA mandates: Supplier Tax Code, Identity C
 <Note>
   The **Supplier Tax Code** in each row is a quick filter: selecting it opens the registrations tab filtered to the party that owns the chain. The **Name** column on that tab filters back the other way, to the party's invoices.
 </Note>
+
+### Invoice states
+
+The **State** column shows ZATCA's answer for each invoice, and you can filter the dashboard by it. The state also decides what happens to the invoice's position in the chain (its ICV and PIH) if you send it again:
+
+| State | Meaning | If you send it again |
+|---|---|---|
+| **Accepted** | ZATCA cleared or reported the invoice. This state is final. | The step is skipped once the QR stamp is on the silo entry. |
+| **Rejected** | ZATCA validated the invoice and refused it. | The rejected invoice keeps its position. The corrected invoice takes the next one. |
+| **Unavailable** | ZATCA has not given a verdict: it was down, timed out or limited requests, or the invoice is still being sent. | The invoice re-uses the same position. See [what to do when ZATCA is unavailable](#faq). |
+| **-** (empty) | A compliance sample, or an invoice sent before states were recorded. | - |
 
 ## Example invoices
 

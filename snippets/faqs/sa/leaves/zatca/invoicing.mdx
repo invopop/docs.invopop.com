@@ -11,7 +11,7 @@
 </Accordion>
 
 <Accordion title="Do I need to build the ICV/PIH chain myself?">
-  No. Invopop calculates the Invoice Counter Value (ICV) and Previous Invoice Hash (PIH) internally on every submission. You only see them reflected in the generated invoice XML.
+  No. Invopop calculates the Invoice Counter Value (ICV) and Previous Invoice Hash (PIH) internally for every invoice. You only see them reflected in the generated invoice XML.
 </Accordion>
 
 <Accordion title="How is the invoice chain created?">
@@ -35,6 +35,19 @@
   | Credit note 4 | 4 | hash(Invoice 3) | Accepted |
 </Accordion>
 
+<Accordion title="What should I do when ZATCA is unavailable?">
+  **Normally nothing.** The send workflow automatically retries `5xx` and `429` responses, timeouts, and connection errors. Retries don't take a new position in the chain: the invoice keeps the same ICV and PIH.
+
+  Invopop waits 5 seconds before the first retry, then doubles the wait up to 30 minutes, for about 12 hours in total. If ZATCA is still unavailable after that, the step ends in `KO`. Once ZATCA is back, run the send workflow again on the **same silo entry**. It still re-uses the same position.
+
+  In the meantime:
+
+  - **Don't edit the invoice or issue a new one to replace it.** ZATCA may already have received it, so a new invoice could be a duplicate. If you change an invoice that is waiting for a verdict, sending it ends in `KO` until you restore its original content.
+  - **Keep sending other invoices.** Each one takes its own next position in the chain.
+  - **Standard invoices:** don't share them with the buyer until ZATCA clears them.
+  - **Simplified invoices:** the customer can already have them.
+</Accordion>
+
 <Accordion title="Where do I find the cleared invoice?">
-  In the **Files** section of the silo entry. After a successful submission the final XML is attached as `invoice.xml` — for standard invoices this is the ZATCA-cleared, stamped document. The QR code is also stamped onto the document.
+  In the **Files** section of the silo entry. After a successful submission the final XML is attached as `zatca.xml` — for standard invoices this is the ZATCA-cleared, stamped document. The XML as sent to ZATCA is attached separately as `zatca-outbound.xml`. The QR code is also stamped onto the document.
 </Accordion>
