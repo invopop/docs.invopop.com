@@ -1,0 +1,173 @@
+---
+title: "Send your first CFDI in the sandbox"
+sidebarTitle: "First CFDI in the sandbox"
+description: "Four steps to a stamped Mexican invoice in the Invopop sandbox: workflows, a test supplier, one API call to upload and one to stamp."
+---
+
+import MexicoResources from '/snippets/tables/mexico-resources.mdx';
+import { AgentPrompt } from '/snippets/components/agent-prompt.jsx';
+
+This page takes you from an empty sandbox workspace to a stamped CFDI. Each step has one result that you can check before you continue.
+
+| You need | Where to get it |
+|---|---|
+| A sandbox workspace | [Invopop Console](https://console.invopop.com) |
+| An API key in `INVOPOP_TOKEN` | Console, **Configuration**, **API Keys** |
+| `curl` and `jq` | Your terminal |
+
+<AgentPrompt
+  title="Let your coding agent do these steps"
+  prompt="Help me send my first Mexican CFDI in the Invopop sandbox. Read https://docs.invopop.com/guides/mx-first-cfdi.md and https://docs.invopop.com/guides/mx-cfdi-invoice.md first. My API key is in the INVOPOP_TOKEN environment variable. Do the steps of the first page in order, and stop after each step to show me the result. Ask me for the workflow IDs and for the RFC of my registered test supplier. Use the sandbox only. Do not calculate totals or taxes by hand. If a call fails with a GOBL-MX-CFDI code, find the code in https://docs.invopop.com/guides/mx-cfdi-errors.md and apply its fix."
+/>
+
+<Steps>
+  <Step title="Add the workflows">
+    In the Console, connect the **SAT Mexico** app in **Configuration**, **Apps**. Then add and publish these two workflows:
+
+    <CardGroup cols={2}>
+      <Card title="Register supplier" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=mx-sat-register-supplier">
+        Add to my workspace →
+      </Card>
+      <Card title="Issue invoice" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=mx-sat-issue-invoice">
+        Add to my workspace →
+      </Card>
+    </CardGroup>
+
+    <Check>You have the ID of the "SAT issue invoice" workflow. It is in the URL of the workflow page.</Check>
+  </Step>
+
+  <Step title="Register a test supplier">
+    The sandbox needs a registered supplier with a test certificate (CSD). You do not need a real company.
+
+    1. Download a test certificate, its key and its password from the [SW Sapien test page](https://developers.sw.com.mx/knowledge-base/donde-encuentro-csd-de-pruebas-vigentes/).
+    2. Follow [Register a supplier](/guides/mx-sat-supplier#register-a-supplier) with the name and the RFC of that test company.
+
+    <Warning>The name and the RFC of the supplier must be the same as in the test certificate.</Warning>
+
+    <Check>The supplier has the state **Registered** in the Console.</Check>
+  </Step>
+
+  <Step title="Upload the invoice">
+    This is the minimum invoice for a company that pays later. Replace the `supplier` with your registered test supplier.
+
+    ```bash
+    ENTRY_ID=$(curl -s -H "Authorization: Bearer $INVOPOP_TOKEN" "https://api.invopop.com/utils/v1/uuid?v=7" | jq -r .uuid)
+
+    curl -s -X PUT "https://api.invopop.com/silo/v1/entries/$ENTRY_ID" \
+      -H "Authorization: Bearer $INVOPOP_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d @- <<'EOF'
+    {
+      "data": {
+        "$schema": "https://gobl.org/draft-0/bill/invoice",
+        "$regime": "MX",
+        "$addons": [
+          "mx-cfdi-v4"
+        ],
+        "tax": {
+          "ext": {
+            "mx-cfdi-issue-place": "44100"
+          }
+        },
+        "supplier": {
+          "name": "ESCUELA KEMPER URGATE",
+          "tax_id": {
+            "country": "MX",
+            "code": "EKU9003173C9"
+          },
+          "ext": {
+            "mx-cfdi-fiscal-regime": "601"
+          }
+        },
+        "customer": {
+          "name": "UNIVERSIDAD ROBOTICA ESPAÑOLA",
+          "tax_id": {
+            "country": "MX",
+            "code": "URE180429TM6"
+          },
+          "addresses": [
+            {
+              "code": "86991"
+            }
+          ],
+          "ext": {
+            "mx-cfdi-fiscal-regime": "601",
+            "mx-cfdi-use": "G03"
+          }
+        },
+        "lines": [
+          {
+            "quantity": "1",
+            "item": {
+              "name": "Standard Plan",
+              "price": "1000.00",
+              "ext": {
+                "mx-cfdi-prod-serv": "81112002"
+              }
+            },
+            "taxes": [
+              {
+                "cat": "VAT",
+                "rate": "standard"
+              }
+            ]
+          }
+        ]
+      }
+    }
+    EOF
+    ```
+
+    Invopop calculates the totals and the taxes. For other cases, such as a consumer or a foreign currency, select the case in the [invoice spec](/guides/mx-cfdi-invoice#fields).
+
+    <Check>The response has the built invoice, with `totals` and `tax.ext.mx-cfdi-payment-method`.</Check>
+  </Step>
+
+  <Step title="Stamp it">
+    Run the "SAT issue invoice" workflow on the entry. Replace `WORKFLOW_ID` with the ID from step 1.
+
+    ```bash
+    JOB_ID=$(curl -s -H "Authorization: Bearer $INVOPOP_TOKEN" "https://api.invopop.com/utils/v1/uuid?v=7" | jq -r .uuid)
+
+    curl -s -X PUT "https://api.invopop.com/transform/v1/jobs/$JOB_ID?wait=30" \
+      -H "Authorization: Bearer $INVOPOP_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d "{\"workflow_id\": \"WORKFLOW_ID\", \"silo_entry_id\": \"$ENTRY_ID\"}"
+    ```
+
+    Then read the entry:
+
+    ```bash
+    curl -s -H "Authorization: Bearer $INVOPOP_TOKEN" \
+      "https://api.invopop.com/silo/v1/entries/$ENTRY_ID" | jq '{state, stamps: .data.head.stamps}'
+    ```
+
+    <Check>The stamps include `sat-uuid`. This is the fiscal folio of your CFDI. Keep it: credit notes, payment receipts and cancellations need it.</Check>
+  </Step>
+</Steps>
+
+## If a step fails
+
+| What you see | What to do |
+|---|---|
+| A `GOBL-MX-CFDI-...` code in the upload response | Find the code in the [error lookup](/guides/mx-cfdi-errors). It gives the fix and the field. |
+| The job ends in error at the SAT step | Open the entry in the Console and read the job message. Check that the supplier is registered and that its name and RFC are the same as in the certificate. |
+| You do not know which field to send | Open the [invoice spec](/guides/mx-cfdi-invoice#fields) and select your case. |
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Payment receipt" icon="money-check" href="/guides/mx-cfdi-payment">
+    The invoice in this page has `MetodoPago` `PPD`. Issue a receipt when the customer pays.
+  </Card>
+  <Card title="Credit note" icon="file-minus" href="/guides/mx-cfdi-credit-note">
+    Decrease the amount of the invoice.
+  </Card>
+  <Card title="Cancel" icon="ban" href="/guides/mx-sat-cancelling">
+    Remove an invoice that must not exist.
+  </Card>
+</CardGroup>
+
+---
+
+<MexicoResources />
