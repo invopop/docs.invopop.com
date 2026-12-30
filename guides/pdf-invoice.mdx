@@ -74,6 +74,7 @@ Once you have connected the "PDF Generator" app, you can configure the "Generate
 | **Locale** | Sets the language and formatting conventions used in the PDF. We add new locales based on the demand of our customers. |
 | **Date format** | Controls how dates are displayed. Options include: `YYYY-MM-DD`, `DD-MM-YYYY`, `MM-DD-YYYY`, `DD.MM.YYYY`, `MM.DD.YYYY` |
 | **Time format** | Controls how times are displayed in datetime fields. Options include: `20:45` (24-hour hh:mm), `20:45:03` (24-hour hh:mm:ss), `8:45 PM` (12-hour hh:mm), `8:45:00 PM` (12-hour hh:mm:ss). When set, the date and time are joined with a ` · ` separator. |
+| **Series separator** | Character shown between the series and the code of the document number: a dash (`INV-001`, the default), a slash (`INV/001`), a space (`INV 001`) or none (`INV001`). The setting is ignored when the document's country or format fixes how the number is written, [as detailed in the FAQ](/guides/pdf-invoice#how-is-the-document-number-written). |
 | **Layout** | Defines the physical page size for regional printing standards. Options include: <ul><li>`A4`: used in Europe and various other countries.</li><li>`Letter`: used in United States, Canada, Mexico, Philippines, and other countries in Latin America.</li><li>`DIN5008`: used in Germany as the standard for documents that will present information within an envelope window. If you select this option, the customer's information (name and address) will be placed within this window.</li></ul> |
 
 <Frame>
@@ -328,6 +329,33 @@ Add it to the supplier object within a `logos` array, the first logo in the arra
 ```
 
 If the logo is not displayed, make sure your image is publicly accessible. Sometimes server restrictions prevent our services from accessing the image. A convenient way to verify that your image is publicly accessible is by asking an AI assistant “is this URL https://… publicly accessible?”.
+</Accordion>
+<Accordion title="How is the document number written?">
+  The PDF shows the document's `series` and `code` joined into a single number, such as `INV-001`. When the document has no series, only the code is shown.
+
+  The number on the PDF must match the number that was reported to the tax authority or sent to your customer. For that reason the separator between the series and the code is chosen in this order:
+
+  1. **The country fixes it.** These rules apply to every document of the country, whatever format it is sent in.
+  2. **The format fixes it.** When the document declares the addon of a format that carries the series and code as a single number, the PDF uses the separator of that format.
+  3. **Nothing fixes it.** The **Series separator** setting of the "Generate PDF" step applies, with a dash by default.
+
+  | Country or format | Addon | Number on the PDF |
+  | --- | --- | --- |
+  | Portugal | Any | `INV/001` |
+  | Colombia | Any | `INV001` |
+  | EET (Czech Republic) | `cz-eet` | `INV/001` |
+  | VERI\*FACTU and SII (Spain) | `es-verifactu`, `es-sii` | `INV-001` |
+  | SDI (Italy) | `it-sdi` | `INV-001` |
+  | KSeF (Poland) | `pl-favat` | `INV-001` |
+  | RO e-Factura (Romania) | `ro-efactura` | `INV-001` |
+  | Finvoice (Finland) | `fi-finvoice` | `INV-001` |
+  | ARCA (Argentina) | `ar-arca` | `INV-001` |
+  | Formats sent as UBL or CII, such as Peppol, XRechnung, ZUGFeRD, Factur-X, Chorus Pro, the French CTC flows, OIOUBL and ZATCA | `eu-en16931`, `de-xrechnung`, `de-zugferd`, `fr-facturx`, `fr-choruspro`, `fr-ctc`, `dk-oioubl`, `sa-zatca` | `INV-001` |
+  | Anything else |  | Follows the **Series separator** setting |
+
+  The setting also applies to formats that carry the series and code as separate fields: CFDI (Mexico), NF-e and NFS-e (Brazil), TicketBAI and FacturaE (Spain) and myDATA (Greece).
+
+  If you need a different separator on a document whose number is fixed, change the `series` or `code` of the document itself, so that the reported number and the printed number change together.
 </Accordion>
 <Accordion title="Why would I want to use adjustment invoices?">
   Spain, along with a very small selection of other countries like Poland, doesn’t officially recognise the concept of credit or debit notes. Instead they use the concept of corrective or adjustment invoices whereby the amounts are displayed as differences from the original document. The two main types are:
