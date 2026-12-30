@@ -1,19 +1,12 @@
 ---
 title: "Stripe guide"
-sidebarTitle: "Stripe"
-icon: "https://assets.invopop.com/apps/stripe/icon.svg"
+sidebarTitle: "Overview"
 description: Import and process invoices and credit notes from Stripe
 ---
 
 import WorkflowExample from '/snippets/workflows/stripe/invoice.mdx'
-import VerifactuExample from '/snippets/workflows/stripe/verifactu.mdx'
-import PeppolExample from '/snippets/workflows/stripe/peppol.mdx'
-import FranceExample from '/snippets/workflows/stripe/stripe-france.mdx'
 import { WorkflowDiagram } from '/snippets/components/workflow.jsx';
 import { stripeInvoiceWorkflow } from '/snippets/workflows/stripe/invoice.mdx';
-import { stripeVerifactuWorkflow } from '/snippets/workflows/stripe/verifactu.mdx';
-import { stripePeppolWorkflow } from '/snippets/workflows/stripe/peppol.mdx';
-import { stripeFranceWorkflow } from '/snippets/workflows/stripe/stripe-france.mdx';
 
 ## Introduction
 
@@ -81,27 +74,13 @@ To use an existing workflow select it from the Stripe's sidebar menu and click *
 
 To create a new workflow click on **Create New Workflow** in the sidebar menu. You'll be redirected to Invopop.
 
-Start from the basic template below, then add the steps your country requires — see [Country workflows](#country-workflows).
-
-This workflow syncs with Stripe, signs the invoice and generates a PDF.
-
-<Card iconType="duotone" title="Stripe - Basic PDF invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=stripe-invoice" horizontal>
-  Add to my workspace →
-</Card>
-<Tabs>
-  <Tab title="Workflow">
-    <WorkflowDiagram workflow={stripeInvoiceWorkflow} />
-  </Tab>
-  <Tab title="Code">
-    Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
-
-    <WorkflowExample />
-  </Tab>
-</Tabs>
+Pick the template for your country in [Country workflows](#country-workflows). Start from the basic PDF template if your country has no page yet.
 </Step>
 
 <Step title="Show your tax ID on invoices">
 By default, Stripe does not display your tax ID on invoices. To enable it, go to Settings > Billing > Invoices. In the `Invoice Tax Information` section, enter your tax ID, set it as the default, and click **Save**.
+
+Stripe only attaches your tax ID when it is the default. Without it, country steps fail with errors such as `supplier SIREN is required for B2B local invoices`.
 
 <Frame caption="Show your tax ID on invoices">
   <img src="/assets/guides/stripe-tax-id.png" alt="stripe tax id" />
@@ -121,67 +100,54 @@ By default, Stripe does not display your tax ID on invoices. To enable it, go to
 
 </Steps>
 
+## Fields to set before your first invoice
+
+Invopop builds each e-invoice from the data in your Stripe account, customer and invoice. Set these fields before you finalize your first invoice. They are the minimum for every country. Each country page adds its own.
+
+- **Your account:** a public business name and a support address in your [public business information](https://dashboard.stripe.com/settings/public). The support address is the one that goes on the invoice, not your legal address.
+- **Your tax ID:** a default tax ID for invoices, as in the [Show your tax ID on invoices](#setup) setup step.
+- **Each B2B customer:** a name, an address with a country, and a tax ID.
+- **Peppol customers:** a tax ID the lookup can turn into a Peppol participant ID. See [Stripe in Belgium](/guides/stripe-belgium#peppol-participant-ids).
+
+[Field mapping and metadata](#field-mapping-and-metadata) lists every Stripe field Invopop reads.
+
 ## Country workflows
 
-Each country needs its own steps between the Stripe import and the send. Two things are worth knowing before you pick one:
+Each country needs its own steps between the Stripe import and the send. The regime comes from the supplier's tax ID country, so a workflow step for one country rejects invoices from another. See the [FAQ](#faq) on unexpected tax regime errors.
 
-- **Your tax ID must reach the invoice.** Stripe only attaches your account tax ID when you set it as the default (see [Show your tax ID on invoices](#setup)). Without it, country steps fail with errors such as `supplier SIREN is required for B2B local invoices`.
-- **The regime comes from the supplier's tax ID country.** A workflow step for one country rejects invoices from another — see the [FAQ](#faq) on unexpected tax regime errors.
+### Basic PDF workflow
 
-<AccordionGroup>
-  <Accordion title="Europe (Peppol)" icon="https://assets.invopop.com/flags/eu.svg">
-    This workflow sends each invoice over the Peppol network, the route Belgian, Dutch and Nordic customers receive invoices on. It looks the customer's participant ID up on the network at run time, and reshapes the parts of a Stripe invoice that Peppol validation rejects: negative line items become discounts, a missing purchase order code becomes `NA`, and card payment instructions get payment terms. Your supplier must be registered on Peppol first — see the [Peppol guide](/guides/peppol).
+This workflow syncs with Stripe, signs the invoice and generates a PDF. Use it as a starting point when your country has no page below.
 
-    <Card iconType="duotone" title="Stripe - Peppol invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=stripe-peppol" horizontal>
-      Add to my workspace →
-    </Card>
-    <Tabs>
-      <Tab title="Workflow">
-        <WorkflowDiagram workflow={stripePeppolWorkflow} />
-      </Tab>
-      <Tab title="Code">
-        Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+<Card iconType="duotone" title="Stripe - Basic PDF invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=stripe-invoice" horizontal>
+  Add to my workspace →
+</Card>
+<Tabs>
+  <Tab title="Workflow">
+    <WorkflowDiagram workflow={stripeInvoiceWorkflow} />
+  </Tab>
+  <Tab title="Code">
+    Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
 
-        <PeppolExample />
-      </Tab>
-    </Tabs>
-  </Accordion>
-  <Accordion title="France (Plateforme Agréée)" icon="https://assets.invopop.com/flags/fr.svg">
-    France routes each invoice on whether the customer is registered in the PPF directory. This workflow imports the Stripe invoice, adds the billing mode and VAT exemption codes France requires, then looks the customer up: registered customers get a Peppol France CIUS document recorded and forwarded to the PPF, and everyone else is recorded for e-reporting instead, then sent over Peppol if they have an inbox.
+    <WorkflowExample />
+  </Tab>
+</Tabs>
 
-    <Tabs>
-      <Tab title="Workflow">
-        <WorkflowDiagram workflow={stripeFranceWorkflow} />
-      </Tab>
-      <Tab title="Code">
-        There is no one-click template for this workflow yet. Copy and paste it into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
+### Country guides
 
-        <FranceExample />
-      </Tab>
-    </Tabs>
+Each country guide has the workflow template and the values to set.
 
-    Registering your suppliers and reading the statuses France returns are covered in the [Plateforme Agréée guides](/guides/fr-pa): [registration](/guides/fr-pa-registration), [invoicing](/guides/fr-pa-invoicing), [reporting](/guides/fr-pa-reporting) and [statuses](/guides/fr-pa-status).
-  </Accordion>
-  <Accordion title="Spain (VERI*FACTU)" icon="https://assets.invopop.com/flags/es.svg">
-    This workflow issues a VERI\*FACTU invoice for each finalized Stripe sale: it adds the `es-verifactu-v1` addon, signs the invoice, submits it to the AEAT and generates the PDF.
-
-    <Card iconType="duotone" title="Stripe - VERI*FACTU invoice workflow" icon="code-branch" href="https://console.invopop.com/redirect/workflows/new?template=stripe-verifactu" horizontal>
-      Add to my workspace →
-    </Card>
-    <Tabs>
-      <Tab title="Workflow">
-        <WorkflowDiagram workflow={stripeVerifactuWorkflow} />
-      </Tab>
-      <Tab title="Code">
-        Copy and paste into a new [Empty Invoice workflow](https://console.invopop.com/redirect/workflows/new?template=empty-invoice) code view.
-
-        <VerifactuExample />
-      </Tab>
-    </Tabs>
-
-    Onboarding your suppliers is covered in the [VERI\*FACTU supplier registration guide](/guides/es-verifactu-supplier), and the wider flow in the [VERI\*FACTU guide](/guides/es-verifactu).
-  </Accordion>
-</AccordionGroup>
+<CardGroup cols={2}>
+  <Card title="Belgium" icon="https://assets.invopop.com/flags/be.svg" href="/guides/stripe-belgium">
+    Send Peppol BIS invoices with automatic participant ID lookup. Works for other Peppol countries too.
+  </Card>
+  <Card title="France" icon="https://assets.invopop.com/flags/fr.svg" href="/guides/stripe-france">
+    Route invoices between the e-invoicing and e-reporting flows of the Plateforme Agréée.
+  </Card>
+  <Card title="Spain" icon="https://assets.invopop.com/flags/es.svg" href="/guides/stripe-spain">
+    Issue VERI\*FACTU invoices and submit them to the AEAT.
+  </Card>
+</CardGroup>
 
 ## Filter imported invoices
 
@@ -273,6 +239,58 @@ Statuses apply to each attempt and, as the latest outcome, to the document:
 
 The same attempts appear in the invoice's activity list in the Stripe sidebar.
 
+## Field mapping and metadata
+
+The Stripe app converts each Stripe invoice or credit note into a GOBL invoice. Use this table when an error names a GOBL path, such as `$.doc.supplier.tax_id`, to find the Stripe field to fix. Stripe fields are named as in the [Stripe API](https://docs.stripe.com/api/invoices/object).
+
+| Stripe field | GOBL field | Notes |
+| --- | --- | --- |
+| Account country | Tax rules used by the conversion | The country must have a GOBL regime. Without one, the import fails with `missing regime definition`. The invoice's `$regime` itself comes from the supplier tax ID country. |
+| Invoice `number` | `series`, `code` | Split at the first `-`: `ABC-0001` gives series `ABC` and code `0001`. A number without `-` becomes the code. |
+| Invoice `effective_at` | `operation_date` | Converted to the regime's timezone. |
+| Invoice `currency` | `currency` | Exchange rates are added for the regime's currency. |
+| Business name in [public details](https://dashboard.stripe.com/settings/public), else the invoice `account_name` | `supplier.name` | |
+| Support address in [public details](https://dashboard.stripe.com/settings/public) | `supplier.addresses` | |
+| Support email and phone in [public details](https://dashboard.stripe.com/settings/public) | `supplier.emails`, `supplier.telephones` | |
+| First default tax ID in [invoice settings](https://dashboard.stripe.com/settings/billing/invoices/general) | `supplier.tax_id` | Only the first default tax ID is read. `de_stn` and `us_ein` go to `supplier.identities`. |
+| Customer `name`, `email`, `phone` | `customer.name`, `customer.emails`, `customer.telephones` | |
+| Customer `address` | `customer.addresses` | `line1` → `street`, `line2` → `street_extra`, `city` → `locality`, `postal_code` → `code`, `state` → `state`, `country` → `country`. |
+| Customer tax IDs | `customer.tax_id` | Only the first tax ID is read. `de_stn` and `us_ein` go to `customer.identities`. |
+| Customer metadata `gobl-customer-…` | `customer.ext` | See [Extensions from metadata](#extensions-from-metadata). |
+| Customer `tax_exempt` set to `reverse`, or a tax amount with `taxability_reason` `reverse_charge` | `$tags`: `reverse-charge` | |
+| No customer tax ID | `$tags`: `simplified` | |
+| Line `description`, else the product name | `lines[].item.name` | |
+| Line `quantity` and price `unit_amount` | `lines[].quantity`, `lines[].item.price` | |
+| Product metadata `gobl-item-…` | `lines[].item.ext` | See [Extensions from metadata](#extensions-from-metadata). |
+| Line discount amounts | `lines[].discounts` | The discount reason is the coupon name. |
+| Line `period` | `lines[].period` | |
+| Tax rate `tax_type`, else its display name, with its country and percentage | `lines[].taxes` | Display names read are `vat`, `iva`, `gst` and `sales tax`. A tax with no matching category in the regime becomes a document charge. |
+| Invoice custom field `PO Number` | `ordering.code` | Case and spaces in the field name are ignored. |
+| Line periods, else the invoice `period_start` and `period_end` | `ordering.period` | From the earliest line start to the latest line end. |
+| Invoice `shipping_details`, else `customer_shipping` | `delivery.receiver` | Dropped when the receiver isn't valid. |
+| Invoice `due_date` | `payment.terms` | Not set on paid invoices. |
+| Payment method type of the charge | `payment.instructions` | For example `card`, `sepa_debit` or `customer_balance`. |
+| Invoice `description` and `footer`, credit note `memo` | `notes` | |
+| The credit note's invoice and the credit note `reason` | `preceding` | Holds the invoice number, its created date and the reason. |
+
+### Extensions from metadata
+
+Some regimes and formats need [extensions](https://docs.gobl.org/draft-0/tax/extensions), coded values that Stripe has no field for. Set them as [metadata](https://docs.stripe.com/metadata) with one of two prefixes:
+
+| Prefix | Set on | GOBL field |
+| --- | --- | --- |
+| `gobl-customer-` | Customer | `customer.ext` |
+| `gobl-item-` | Product | `lines[].item.ext` |
+
+The part of the key after the prefix is the extension key. The metadata value is the extension code. For example, with the [`mx-cfdi-v4`](https://docs.gobl.org/addons/mx-cfdi-v4) addon:
+
+| Metadata key | Value | Result |
+| --- | --- | --- |
+| `gobl-customer-mx-cfdi-use` | `G03` | `customer.ext["mx-cfdi-use"]` is `G03` |
+| `gobl-item-mx-cfdi-prod-serv` | `81112101` | `item.ext["mx-cfdi-prod-serv"]` is `81112101` |
+
+Only extension keys work with these prefixes. Identities and inboxes can't be set through Stripe metadata.
+
 ## FAQ
 
 <AccordionGroup>
@@ -308,7 +326,7 @@ The same attempts appear in the invoice's activity list in the Stripe sidebar.
   </Accordion>
 
   <Accordion title="How can I add a Purchase Order number to the invoice?">
-  Stripe does not include a dedicated Purchase Order field on invoices. Add it as a custom field named `PO Number`.
+  Stripe does not include a dedicated Purchase Order field on invoices. Add it as a custom field named `PO Number`. Invopop writes it to `ordering.code`, see [Field mapping and metadata](#field-mapping-and-metadata).
 
   You can add the custom field in any of these places:
   - The specific invoice
