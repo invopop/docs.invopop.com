@@ -75,6 +75,7 @@ This guide assumes that you already have a Chargebee site configured and using P
     - **Chargebee API Key:** The API key used to access Chargebee. Go to "Settings" → "Configure Chargebee" → "API Keys" in the Chargebee UI to create one. Keep in mind that the used API must be a Full-Access Key.
     - **Supplier:** The supplier that will issue the invoices. You can select the one you created earlier.
     - **Workflow:** The workflow that will process the invoices. You can select the one you created earlier.
+    - **SEPA direct debit (optional):** Your SEPA creditor ID, one per payment provider. Fill it in if your customers pay by SEPA direct debit. See [SEPA creditor ID](#sepa-creditor-id).
     - **Ignore Chargebee's invoice codes:** If `true`, the app will ignore the invoice numbers set by Chargebee and let the workflow assign them instead. In special cases, such as Portugal and Colombia, invoice codes are regulated, and this setting should be set to `true`.
     - **Import payments:** If enabled, payments and refunds are imported too, as GOBL payments. See [Importing payments](#importing-payments) for what this requires.
     - **Payment workflow:** The workflow that will process payments, shown when **Import payments** is enabled. Leave it empty to use the invoice workflow.
@@ -143,6 +144,36 @@ To change a tax name in Chargebee, go to **Settings** → **Configure Chargebee*
 <Warning>
   In regimes with more than one tax category, such as Canada or Brazil, a tax with an unrecognized name is imported under the regime's main category. Name each tax in Chargebee after its exact category code so it's imported under the right one.
 </Warning>
+
+## SEPA creditor ID
+
+Your creditor ID identifies you on a SEPA direct debit. Chargebee doesn't provide it, so you set it in the Chargebee app and Invopop adds it to your invoices.
+
+1. Ask your payment provider which creditor ID it debits your customers with. It may be the provider's own ID: [Stripe uses its own by default](https://docs.stripe.com/payments/sepa-debit).
+2. In the console, go to **Configuration** → **Apps** and click **Configure** on the Chargebee app. If the app is already connected, click **Update settings**.
+3. Under **SEPA direct debit (optional)**, click **Add creditor ID**. Select the payment provider and enter the creditor ID.
+4. Repeat for each provider you collect SEPA direct debits with, then click **Save**.
+
+You can set one ID each for Adyen, BlueSnap, Checkout.com, GoCardless, Mollie, Stripe and Twikey. When you save, the app checks the format and the check digits of each ID, and refuses an ID that fails.
+
+The app reads the provider of each direct debit from Chargebee and adds the matching ID to the invoice, in `payment.instructions.direct_debit.creditor`. To check it, [fetch the silo entry](/api-ref/silo/entries/fetch-an-entry) of the invoice. The app adds no ID to:
+
+- invoices already paid when they are imported
+- credit notes
+- direct debits that are not SEPA, such as Bacs
+- direct debits with no mandate or payment source reference in Chargebee
+- direct debits through a provider with no ID in the settings
+
+<Warning>
+  If you have several accounts with one provider and they debit with different creditor IDs, leave that provider out. The app can't tell the accounts apart.
+</Warning>
+
+<Note>
+  **If your workflow already has a step that writes the creditor ID:** the step runs after the import, so its ID replaces the one from the settings. Which one to keep depends on your payment providers:
+
+  - **One provider, or the same ID everywhere:** you can keep the step. If it also creates the payment details of invoices that are already paid when they are imported, it covers those too. The settings don't.
+  - **Several providers with different IDs:** use the settings and remove the ID from the step. A step with a single ID writes it on every direct debit, including those of the other providers. Invoices that are already paid when they are imported then have no creditor ID.
+</Note>
 
 ## Country guides
 
