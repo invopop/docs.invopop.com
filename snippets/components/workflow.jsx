@@ -5,6 +5,7 @@ export const WorkflowDiagram = ({ workflow }) => {
     received: "blue",
     registered: "purple",
     completed: "green",
+    rejected: "red",
     error: "red",
   };
 
